@@ -13,7 +13,7 @@ import re
 import statistics
 
 LEDGER = pathlib.Path(__file__).with_name("ledger.jsonl")
-LINE = re.compile(r"PE (classify|blueprint|verdict|done) (\{.*\})\s*$")
+LINE = re.compile(r"PE (classify|blueprint|review|done) (\{.*\})\s*$")
 
 
 def domains(dev_set):
@@ -65,7 +65,18 @@ def rows(run_dir, label, dev_set=None):
         "predicted": (bp.get("predictions") or {}).get("score"),
         "blueprint_parsed": bool(bp.get("parsed")),
         "fix_rounds": (pe.get("done") or [{}])[-1].get("fix_rounds"),
+        # per lens over every review round: raised, proven, unrefuted, dropped
+        "lenses": lens_totals(pe.get("review") or []),
     }
+
+
+def lens_totals(reviews):
+  out = {}
+  for r in reviews:
+    for lens, counts in (r.get("lenses") or {}).items():
+      row = out.setdefault(lens, collections.Counter())
+      row.update(counts)
+  return {k: dict(v) for k, v in out.items()}
 
 
 def load(label=None):
