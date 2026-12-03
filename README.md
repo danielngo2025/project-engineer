@@ -13,7 +13,7 @@ It starts from the official `plan-verify` sample (baseline A) and adds, one meas
 | E | Calibrated budgets and an earned early stop |
 | F | Lessons replayed on held-out dev tasks |
 
-`taskbridge.py` is the official protocol implementation, copied unchanged. `engineer/mcp.py` is ported from the `custom-openai` sample: small tool catalogs become direct function tools, large ones sit behind `mcp_find` and `mcp_call`, and the planner and verifier get only tools that read (by `readOnlyHint`, else by a read verb such as `get_` or `list_`).
+`taskbridge.py` is the official protocol implementation, copied unchanged. `engineer/mcp.py` is ported from the `custom-openai` sample: small tool catalogs become direct function tools, large ones sit behind `mcp_find` and `mcp_call`, and the planner and verifier get every tool except those that declare a change (`readOnlyHint: false`, `destructiveHint: true`) or are named for one (`send_`, `create_`, `update_` and the like).
 
 ## Layout
 

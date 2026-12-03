@@ -30,8 +30,12 @@ SPECS = [
 ]
 
 
-def test_read_only_by_hint_or_read_verb():
+def test_read_only_unless_hinted_or_named_for_a_change():
   assert [mcp.reads_only(s) for s in SPECS] == [True, False, False, True]
+  assert mcp.reads_only({"name": "secret_word"})  # the kit's MCP test tool: no hint, no write verb
+  assert mcp.reads_only({"name": "settings"})  # "set" only counts as a whole word
+  assert not mcp.reads_only({"name": "sendEmail"})
+  assert not mcp.reads_only({"name": "export_pdf", "annotations": {"destructiveHint": True}})
 
 
 def test_unique_names_stay_within_64_chars():

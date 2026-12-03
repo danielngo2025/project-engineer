@@ -1,7 +1,8 @@
 """The task's own MCP tools (documents, spreadsheets, email, CAD), ported from the custom-openai sample.
 
 Small catalogs become direct function tools; large ones are reached through mcp_find and mcp_call.
-Read-only roles (planner, verifier) get only the tools that read.
+Read-only roles (planner, verifier) get every tool except those that declare or are named for a change;
+like their bash, the rest is held by the prompt's "do not change anything".
 """
 
 import json
@@ -12,8 +13,11 @@ import taskbridge
 RESULT_CHARS = 30_000
 DIRECT_CHARS = 40_000  # schema JSON above this goes behind mcp_find
 MAX_TOOLS = 128
-# Tools that don't declare readOnlyHint count as reading only when their name starts with one of these.
-READ_VERBS = re.compile(r"^(get|list|read|search|find|view|query|describe|show|fetch|inspect|count|lookup|preview)")
+# A tool without hints counts as changing something when its name starts with one of these.
+WRITE_VERBS = re.compile(
+    r"^(send|create|write|update|delete|remove|edit|set|put|post|add|insert|move|rename|upload|save|modify"
+    r"|replace|append|submit|reply|forward|draft|apply|patch|commit|clear|reset|run|execute)(_|$)"
+)
 
 FIND = {
     "type": "function",
@@ -50,11 +54,13 @@ def unique_name(name, taken):
 
 
 def reads_only(spec):
-  hint = (spec.get("annotations") or {}).get("readOnlyHint")
-  if isinstance(hint, bool):
-    return hint
+  hints = spec.get("annotations") or {}
+  if hints.get("readOnlyHint") is True:
+    return True
+  if hints.get("readOnlyHint") is False or hints.get("destructiveHint") is True:
+    return False
   snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", spec.get("name", "")).lower()
-  return bool(READ_VERBS.match(snake))
+  return not WRITE_VERBS.match(snake)
 
 
 class Server(taskbridge.MCPClient):
