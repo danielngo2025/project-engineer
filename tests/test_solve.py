@@ -174,3 +174,12 @@ def test_calibrated_group_still_reviews_without_checks(run, monkeypatch):
   trust(monkeypatch)
   _, seen, _, records = run([BP, NOCHECKS, "brief", CLEAN, CLEAN])
   assert len(seen) == 5 and "skipped_lenses" not in records["review"]
+
+
+def test_lessons_reach_worker_and_lenses(run, monkeypatch):
+  from engineer import lessons
+  monkeypatch.setattr(lessons, "load", lambda: [{"id": "units", "text": "State units on every result.", "discipline": "civil"}])
+  _, seen, _, records = run([BP, NOCHECKS, "brief", CLEAN, CLEAN])
+  assert "## Lessons from earlier work\nMistakes" in seen[2]["user"]
+  assert all("State units on every result." in lens["user"] for lens in seen[3:])
+  assert records["classify"]["lessons"] == ["units"]

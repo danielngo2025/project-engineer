@@ -68,6 +68,7 @@ def rows(run_dir, label, dev_set=None):
         # what the harness saw at run time, so a calibration table can be looked up during a task
         "classified": cl.get("discipline"),
         "base_tier": cl.get("base_tier") or cl.get("tier"),
+        "lessons": cl.get("lessons") or [],
         # round 1's held checks were written and all passed: the point where calibration may skip the lenses
         "checks_clean": checks.get("written", 0) > 0 and checks.get("passed") == checks.get("written"),
         "lenses_ran": bool(first) and not first.get("skipped_lenses"),

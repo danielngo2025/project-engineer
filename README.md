@@ -64,6 +64,19 @@ python experiments/calibrate.py --label E --write    # write engineer/calibratio
 
 A group whose blueprint predictions run high gets one tier more budget. A group earns skipping the review lenses, when every held check passes in round 1, only once the Wilson upper bound on its bad rate (a low score, or a lens proving a gap anyway) is at most 0.2. Without a committed table the harness behaves as in step C.
 
+## Lessons
+
+`engineer/lessons.json` holds general rules learned from failures; the harness adds those for the task's discipline (up to 8) to the worker's brief and the lenses' context. A lesson is accepted only from a held-out replay:
+
+```sh
+python experiments/lessons.py split --dev-set ../ple/eval/dev_set.yaml        # train and held-out task ids
+python experiments/lessons.py failures --label E --dev-set ...                # draft lessons from these only
+python experiments/lessons.py check --dev-set ...                             # no task names or specific values
+python experiments/lessons.py replay --base E --with F1 --dev-set ... --stamp <id>
+```
+
+Draft a lesson from train-split failures, add it on a branch, run the held-out tasks (`eval/run.py --tasks`), and keep it only when the held-out mean rises by more than the run-to-run noise and no discipline falls by more than 0.1.
+
 ## Fair play
 
 Rules and lessons use general engineering vocabulary and file types, never task names. The harness never reads grading scripts, reference files or `artifacts/`, and calls only the model in `submission.yaml`.
