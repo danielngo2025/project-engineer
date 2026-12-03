@@ -14,11 +14,14 @@
 
 """Entry point: classify, blueprint, work, verify and fix, for each task the evaluator sends."""
 
+import dataclasses
 import json
+import os
 import sys
 
 import taskbridge
 from engineer import blueprint
+from engineer import calibration
 from engineer import checks
 from engineer import classify
 from engineer import loop
@@ -76,11 +79,15 @@ async def solve(session):
 
   task = session.instruction
   kind = classify.classify(task, await inventory(session), bool(session.mcp_servers))
+  kind, policy = calibration.adjust(kind, os.environ.get("MODEL_NAME", ""), calibration.load())
   budget = kind.budget
   catalog = await mcp.Catalog.connect(session)
   reader = catalog.view(read_only=True, base_tools=len(loop.READ_ONLY))
   writer = catalog.view(read_only=False, base_tools=len(loop.TOOLS))
-  record("classify", {**kind.to_json(), "mcp_tools": len(catalog.entries), "mcp_read_tools": len(reader.entries)})
+  record("classify", {
+      **kind.to_json(), "mcp_tools": len(catalog.entries), "mcp_read_tools": len(reader.entries),
+      "calibration": dataclasses.asdict(policy),
+  })
   await session.log(f"classify: {kind.discipline}, {kind.tier} ({'; '.join(kind.reasons) or 'no reasons'})")
 
   hint = f"{task}\n\n## Rule-based classification (may be wrong)\n{json.dumps(kind.to_json())}"
@@ -117,6 +124,10 @@ async def solve(session):
     if not time_for(until(budget.check_share / 2)):
       break
     failed, counts = await checks.run(session, tests)
+    if policy.skip_lenses and tests and counts["passed"] == counts["written"]:
+      record("review", {"round": rounds + 1, "checks": counts, "skipped_lenses": True, "blocking": 0})
+      await session.log("review: held checks all pass and calibration trusts them; lenses skipped")
+      break
     findings, unread = await review.review(session, kind, task, plan, summary, until(budget.check_share / 2), reader)
     findings = review.merge(failed + findings)
     gaps = review.blocking(findings)

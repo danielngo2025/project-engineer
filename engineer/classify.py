@@ -63,6 +63,7 @@ class Classification:
   tier: str
   reasons: tuple[str, ...]
   budget: Budget
+  base_tier: str = ""  # the rule's tier, before calibration raises it
 
   def to_json(self):
     return dataclasses.asdict(self)
@@ -105,4 +106,5 @@ def classify(instruction, files=(), has_mcp=False):
       tier=tier,
       reasons=tuple(reasons),
       budget=BUDGETS[tier],
+      base_tier=tier,
   )
