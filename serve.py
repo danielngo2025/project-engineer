@@ -12,105 +12,108 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Entry point: the evaluator connects here; roles and steps live in engineer/."""
+"""Entry point: classify, blueprint, work, verify and fix, for each task the evaluator sends."""
+
+import json
+import sys
 
 import taskbridge
+from engineer import blueprint
+from engineer import classify
 from engineer import loop
 
-PLANNER = """You plan an engineering task that another engineer will carry out in a Linux container with no internet \
-access. Inspect the task's files with your tools (bash starts in {workdir}), but do not create or change any file. \
-Then reply with the plan: each deliverable with its exact path and format, what it must contain, the data and method \
-to use, and how to check it."""
-
 WORKER = """You are an expert engineer working on a task in a Linux container with no internet access. Your tools \
-act inside it, and bash starts in {workdir}. A plan for the task follows it; use it, and correct it where the files \
-show it is wrong. Compute with code, not by hand. Write each deliverable exactly where and in the format the task \
-asks, then open it again to check it. When you are done, reply without calling a tool: a short summary of each \
-deliverable, where it is, and the key results."""
+act inside it, and bash starts in {workdir}. The task's blueprint follows it: a frozen plan with a "done when" \
+checklist and the checks that prove the work. Follow it; where the files show it is wrong, do what is right and say \
+so under Deviations. Compute with code, not by hand. Write each deliverable exactly where and in the format the task \
+asks, then open it again to check it. When you are done, reply without calling a tool, with a brief a reviewer can \
+check: Deliverables (each path and what it holds), Method and key results, Assumptions, Checks run and their \
+results, Deviations from the blueprint, Known limits."""
 
-VERIFIER = """You check an engineer's work on a task in a Linux container. You get the task, the plan, and the \
-engineer's summary of what was delivered. Open every deliverable with your tools (bash starts in {workdir}) and check \
-it against the task: the path, the format, every part the task asks for, and the key numbers, recomputed. Do not \
+VERIFIER = """You check an engineer's work on a task in a Linux container. You get the task, its blueprint, and the \
+engineer's brief. Open every deliverable with your tools (bash starts in {workdir}) and check it against the task: \
+the path, the format, every "done when" item, and the key numbers, recomputed with the blueprint's checks. Do not \
 create or change any file. If everything holds, reply with the single word PASS and nothing else. Otherwise reply \
 with a numbered list of the gaps, each specific enough to fix."""
 
+# Files beyond this many are counted, not listed: the classifier only needs the count.
+INVENTORY_CAP = 2000
+
+
+def record(kind, data):
+  """Writes a ledger line to serve.log; experiments/ledger.py reads these back."""
+  print(f"PE {kind} {json.dumps(data, default=str)}", file=sys.stderr, flush=True)
+
+
+async def inventory(session):
+  """Lists the task's files under workdir, or nothing when workdir is the container root."""
+  if session.workdir in ("", "/"):
+    return []
+  try:
+    result = await session.exec(
+        f"find . -type f -not -path '*/.git/*' 2>/dev/null | head -n {INVENTORY_CAP}", timeout_sec=60
+    )
+  except taskbridge.TaskError:
+    return []
+  return [line for line in result.get("output", "").splitlines() if line.strip()]
+
 
 async def solve(session):
-  """Executes the planner, worker, and verifier loop for `session`.
-
-  Args:
-    session: Active `taskbridge.Session` for the task.
-
-  Returns:
-    The final summary message from the worker.
-  """
   total = session.time_left()
 
   def until(share):
-    """Computes the remaining seconds when `share` of total task time is left.
-
-    Args:
-      share: Fraction of total task time remaining (`0.0` to `1.0`).
-
-    Returns:
-      Remaining seconds threshold, or `0` if the task has no time limit.
-    """
     return 0 if total is None else total * share
 
   def time_for(wrap_up):
-    """Checks whether at least `loop.MIN_STEP_SEC` remains before `wrap_up`.
-
-    Args:
-      wrap_up: Remaining seconds threshold at which the next step wraps up.
-
-    Returns:
-      `True` if there is no deadline or at least `loop.MIN_STEP_SEC` before
-      `wrap_up`.
-    """
     left = session.time_left()
     return left is None or left - wrap_up >= loop.MIN_STEP_SEC
 
   task = session.instruction
-  plan = await loop.agent(
+  kind = classify.classify(task, await inventory(session), bool(session.mcp_servers))
+  budget = kind.budget
+  record("classify", kind.to_json())
+  await session.log(f"classify: {kind.discipline}, {kind.tier} ({'; '.join(kind.reasons) or 'no reasons'})")
+
+  hint = f"{task}\n\n## Rule-based classification (may be wrong)\n{json.dumps(kind.to_json())}"
+  reply = await loop.agent(
       session,
-      loop.conversation(PLANNER, session, task),
+      loop.conversation(blueprint.PROMPT, session, hint),
       loop.READ_ONLY,
-      until(1 - loop.PLAN_SHARE),
+      until(1 - budget.plan_share),
   )
-  await session.log(f"plan: {plan[:1000]}")
-  work = loop.conversation(WORKER, session, f"{task}\n\n## Plan\n{plan}")
-  summary = await loop.agent(session, work, loop.TOOLS, until(loop.CHECK_SHARE), final=True)
-  for _ in range(loop.MAX_FIX_ROUNDS):
-    if not time_for(until(loop.CHECK_SHARE / 2)):
+  bp = blueprint.parse(reply)
+  record("blueprint", bp.to_json())
+  await session.log(f"blueprint: {'parsed' if bp.parsed else 'not parsed, using raw plan'}")
+  plan = blueprint.render(bp)
+
+  work = loop.conversation(WORKER, session, f"{task}\n\n## Blueprint\n{plan}")
+  summary = await loop.agent(session, work, loop.TOOLS, until(budget.check_share), final=True)
+  rounds = 0
+  for _ in range(budget.fix_rounds):
+    if not time_for(until(budget.check_share / 2)):
       break
-    review = (
-        f"## Task\n{task}\n\n## Plan\n{plan}\n\n## The engineer's"
-        f" summary\n{summary}"
-    )
+    review = f"## Task\n{task}\n\n## Blueprint\n{plan}\n\n## The engineer's brief\n{summary}"
     verdict = await loop.agent(
         session,
         loop.conversation(VERIFIER, session, review),
         loop.READ_ONLY,
-        until(loop.CHECK_SHARE / 2),
+        until(budget.check_share / 2),
     )
     await session.log(f"verifier: {verdict[:1000]}")
-    # PASS alone in any letter case (Markdown emphasis and a full stop aside),
-    # or an empty reply, names no gaps
-    if verdict.strip("*_. \r\n\t").upper() in ("", "PASS") or not time_for(
-        loop.WRAP_UP_SEC
-    ):
+    passed = verdict.strip("*_. \r\n\t").upper() in ("", "PASS")
+    record("verdict", {"round": rounds + 1, "passed": passed, "gaps": verdict[:4000]})
+    if passed or not time_for(loop.WRAP_UP_SEC):
       break
+    rounds += 1
     work.append({
         "role": "user",
         "content": (
-            "A reviewer checked your files and found these"
-            f" gaps:\n{verdict}\n\nFix them, then reply with your updated"
-            " summary."
+            f"A reviewer checked your files and found these gaps:\n{verdict}\n\nFix them, then reply with your"
+            " updated brief."
         ),
     })
-    summary = (
-        await loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True) or summary
-    )
+    summary = await loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True) or summary
+  record("done", {"fix_rounds": rounds, "seconds_left": session.time_left()})
   return summary or session.final_message
 
 

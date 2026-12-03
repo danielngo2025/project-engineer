@@ -34,6 +34,29 @@ uv run python -m kit check ../project-engineer --env-file local.env
 uv run python eval/run.py ../project-engineer --env-file local.env --tasks <id,id>
 ```
 
+## Develop
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt pytest==8.4.1
+.venv/bin/python -m pytest -q
+```
+
+## Run ledger
+
+The harness prints `PE <kind> {json}` lines to `serve.log` (classification, blueprint with its predicted score, verifier verdicts). After each dev run:
+
+```sh
+python experiments/ledger.py add ../ple/runs/<run> --label B --dev-set ../ple/eval/dev_set.yaml
+python experiments/ledger.py summary
+```
+
+`summary` gives each label's mean, scores by discipline, the spread between repeated runs (a step's gain below it is noise) and the error of the blueprint's predicted scores.
+
+## Fair play
+
+Rules and lessons use general engineering vocabulary and file types, never task names. The harness never reads grading scripts, reference files or `artifacts/`, and calls only the model in `submission.yaml`.
+
 ## License
 
 Apache 2.0. Based on the PLE sample submissions, Copyright 2026 Google LLC.
