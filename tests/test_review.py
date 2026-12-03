@@ -37,7 +37,8 @@ def test_parse_keeps_valid_findings_and_defaults_severity():
   ]}) + "\n```"
   [f] = review.parse("deliverable", reply)
   assert (f.severity, f.command, f.lens) == ("medium", "exit 1", "deliverable")
-  assert review.parse("deliverable", "no json here") == []
+  assert review.parse("deliverable", "no json here") is None
+  assert review.parse("deliverable", '{"findings": []}') == []
 
 
 def test_merge_joins_lenses_and_keeps_most_severe():

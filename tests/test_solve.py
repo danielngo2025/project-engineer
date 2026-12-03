@@ -69,7 +69,13 @@ def test_blueprint_reaches_worker_and_lenses(run):
   assert records["blueprint"]["predictions"]["score"] == 0.6
   assert records["classify"]["tier"] == "low"
   assert records["review"]["blocking"] == 0
+  assert records["review"]["unread"] == []
   assert records["done"]["fix_rounds"] == 0
+
+
+def test_unreadable_lens_reply_is_recorded(run):
+  _, _, _, records = run([BP, "brief", "looks fine to me", CLEAN])
+  assert records["review"]["unread"] == ["completeness"]
 
 
 def test_proven_gap_triggers_a_fix_round_within_budget(run):

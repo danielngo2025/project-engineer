@@ -99,10 +99,10 @@ async def solve(session):
   for _ in range(budget.fix_rounds):
     if not time_for(until(budget.check_share / 2)):
       break
-    findings = await review.review(session, kind, task, plan, summary, until(budget.check_share / 2), reader)
+    findings, unread = await review.review(session, kind, task, plan, summary, until(budget.check_share / 2), reader)
     gaps = review.blocking(findings)
     await session.log(f"review: {len(findings)} findings, {len(gaps)} proven or unrefuted")
-    record("review", {"round": rounds + 1, "lenses": review.stats(findings), "blocking": len(gaps)})
+    record("review", {"round": rounds + 1, "lenses": review.stats(findings), "unread": unread, "blocking": len(gaps)})
     if not gaps or not time_for(loop.WRAP_UP_SEC):
       break
     rounds += 1

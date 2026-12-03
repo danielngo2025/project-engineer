@@ -98,9 +98,12 @@ def lens_prompt(name, discipline):
 
 
 def parse(lens, reply):
-  data = blueprint.json_object(reply or "") or {}
+  """The lens's findings, or None when its reply holds no findings object."""
+  data = blueprint.json_object(reply or "")
+  if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
+    return None
   out = []
-  for f in data.get("findings") or []:
+  for f in data["findings"]:
     if not isinstance(f, dict) or not f.get("claim"):
       continue
     proof = f.get("proof") if isinstance(f.get("proof"), dict) else {}
@@ -167,7 +170,7 @@ async def refute(session, findings, until, view):
 
 
 async def review(session, kind, task, plan, brief, until, view):
-  """Runs the tier's lenses, merges, proves; returns every finding with its status."""
+  """Runs the tier's lenses, merges, proves; returns every finding and the lenses whose reply was unreadable."""
   names = lenses_for(kind.tier, kind.discipline)
   gate = asyncio.Semaphore(MAX_PARALLEL)
   context = f"## Task\n{task}\n\n## Blueprint\n{plan}\n\n## The engineer's brief\n{brief}"
@@ -179,11 +182,12 @@ async def review(session, kind, task, plan, brief, until, view):
       reply = await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view)
       return parse(name, reply)
 
-  raised = [f for found in await asyncio.gather(*(run(n) for n in names)) for f in found]
-  merged = merge(raised)
+  replies = dict(zip(names, await asyncio.gather(*(run(n) for n in names))))
+  unread = sorted(n for n, found in replies.items() if found is None)
+  merged = merge([f for found in replies.values() for f in found or []])
   await prove(session, merged)
   await refute(session, merged, until, view)
-  return merged
+  return merged, unread
 
 
 def blocking(findings):
