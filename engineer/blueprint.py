@@ -42,7 +42,8 @@ class Blueprint:
     return dataclasses.asdict(self)
 
 
-def _object(text):
+def json_object(text):
+  """The first JSON object in a model reply: fenced, or between the outermost braces."""
   for candidate in [m.group(1) for m in FENCE.finditer(text)] + [text[text.find("{"): text.rfind("}") + 1]]:
     try:
       value = json.loads(candidate)
@@ -60,7 +61,7 @@ def _strings(value):
 
 def parse(text):
   """Reads the planner's reply; falls back to the raw text so the run behaves like plan-verify."""
-  data = _object(text or "")
+  data = json_object(text or "")
   if not data or not any(k in data for k in KEYS):
     return Blueprint(parsed=False, raw=text or "")
   produces = [p for p in data.get("produces") or [] if isinstance(p, dict) and p.get("path")]

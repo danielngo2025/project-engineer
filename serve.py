@@ -22,6 +22,7 @@ from engineer import blueprint
 from engineer import classify
 from engineer import loop
 from engineer import mcp
+from engineer import review
 
 WORKER = """You are an expert engineer working on a task in a Linux container with no internet access. Your tools \
 act inside it, and bash starts in {workdir}. The task's blueprint follows it: a frozen plan with a "done when" \
@@ -31,11 +32,6 @@ asks, then open it again to check it. When you are done, reply without calling a
 check: Deliverables (each path and what it holds), Method and key results, Assumptions, Checks run and their \
 results, Deviations from the blueprint, Known limits."""
 
-VERIFIER = """You check an engineer's work on a task in a Linux container. You get the task, its blueprint, and the \
-engineer's brief. Open every deliverable with your tools (bash starts in {workdir}) and check it against the task: \
-the path, the format, every "done when" item, and the key numbers, recomputed with the blueprint's checks. Do not \
-create or change any file. If everything holds, reply with the single word PASS and nothing else. Otherwise reply \
-with a numbered list of the gaps, each specific enough to fix."""
 
 # Files beyond this many are counted, not listed: the classifier only needs the count.
 INVENTORY_CAP = 2000
@@ -103,25 +99,18 @@ async def solve(session):
   for _ in range(budget.fix_rounds):
     if not time_for(until(budget.check_share / 2)):
       break
-    review = f"## Task\n{task}\n\n## Blueprint\n{plan}\n\n## The engineer's brief\n{summary}"
-    verdict = await loop.agent(
-        session,
-        conversation(VERIFIER, session, review, reader),
-        loop.READ_ONLY,
-        until(budget.check_share / 2),
-        mcp=reader,
-    )
-    await session.log(f"verifier: {verdict[:1000]}")
-    passed = verdict.strip("*_. \r\n\t").upper() in ("", "PASS")
-    record("verdict", {"round": rounds + 1, "passed": passed, "gaps": verdict[:4000]})
-    if passed or not time_for(loop.WRAP_UP_SEC):
+    findings, unread = await review.review(session, kind, task, plan, summary, until(budget.check_share / 2), reader)
+    gaps = review.blocking(findings)
+    await session.log(f"review: {len(findings)} findings, {len(gaps)} proven or unrefuted")
+    record("review", {"round": rounds + 1, "lenses": review.stats(findings), "unread": unread, "blocking": len(gaps)})
+    if not gaps or not time_for(loop.WRAP_UP_SEC):
       break
     rounds += 1
     work.append({
         "role": "user",
         "content": (
-            f"A reviewer checked your files and found these gaps:\n{verdict}\n\nFix them, then reply with your"
-            " updated brief."
+            f"Reviewers checked your files and proved these gaps:\n{review.fix_request(findings)}\n\nFix them,"
+            " run each check given, then reply with your updated brief."
         ),
     })
     summary = await loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True, mcp=writer) or summary
