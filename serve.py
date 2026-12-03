@@ -19,6 +19,7 @@ import sys
 
 import taskbridge
 from engineer import blueprint
+from engineer import checks
 from engineer import classify
 from engineer import loop
 from engineer import mcp
@@ -33,6 +34,8 @@ check: Deliverables (each path and what it holds), Method and key results, Assum
 results, Deviations from the blueprint, Known limits."""
 
 
+# The tester wraps up after this share of the task's time, counted after the planner's.
+TESTER_SHARE = 0.05
 # Files beyond this many are counted, not listed: the classifier only needs the count.
 INVENTORY_CAP = 2000
 
@@ -93,16 +96,34 @@ async def solve(session):
   await session.log(f"blueprint: {'parsed' if bp.parsed else 'not parsed, using raw plan'}")
   plan = blueprint.render(bp)
 
-  work = conversation(WORKER, session, f"{task}\n\n## Blueprint\n{plan}", writer)
+  tests = await checks.write(session, kind, task, plan, until(1 - budget.plan_share - TESTER_SHARE), reader)
+  record("checks", {
+      "readable": tests is not None,
+      "written": [{"name": c.name, "kind": c.kind, "hard": c.hard} for c in tests or []],
+  })
+  tests = tests or []
+  await checks.install(session, tests)
+  brief = f"{task}\n\n## Blueprint\n{plan}"
+  if tests:
+    brief += (
+        "\n\n## Checks\nThese checks run on your deliverables when you finish; each exits 0 when it holds. Run"
+        f" them as you work. They are rewritten before every run, so fix the deliverables, not the checks.\n"
+        f"{checks.listing(tests)}"
+    )
+  work = conversation(WORKER, session, brief, writer)
   summary = await loop.agent(session, work, loop.TOOLS, until(budget.check_share), final=True, mcp=writer)
   rounds = 0
   for _ in range(budget.fix_rounds):
     if not time_for(until(budget.check_share / 2)):
       break
+    failed, counts = await checks.run(session, tests)
     findings, unread = await review.review(session, kind, task, plan, summary, until(budget.check_share / 2), reader)
+    findings = review.merge(failed + findings)
     gaps = review.blocking(findings)
     await session.log(f"review: {len(findings)} findings, {len(gaps)} proven or unrefuted")
-    record("review", {"round": rounds + 1, "lenses": review.stats(findings), "unread": unread, "blocking": len(gaps)})
+    record("review", {
+        "round": rounds + 1, "checks": counts, "lenses": review.stats(findings), "unread": unread, "blocking": len(gaps)
+    })
     if not gaps or not time_for(loop.WRAP_UP_SEC):
       break
     rounds += 1
