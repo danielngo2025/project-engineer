@@ -167,7 +167,7 @@ def marked(messages):
   return out
 
 
-async def run_tool(session, fn):
+async def run_tool(session, fn, mcp=None):
   """Executes a single tool call in the task container and returns its output.
 
   Rewrites `fn["arguments"]` as canonical JSON (or `"{}"` if invalid) so the
@@ -177,6 +177,7 @@ async def run_tool(session, fn):
   Args:
     session: Active `taskbridge.Session` connected to the task container.
     fn: Function-call dictionary containing `name` and `arguments`.
+    mcp: The role's `engineer.mcp.View`, or `None` without MCP tools.
 
   Returns:
     The clipped tool output or error string to send back to the model.
@@ -193,6 +194,8 @@ async def run_tool(session, fn):
         f"error: the arguments are not a JSON object ({exc}); send the call"
         " again"
     )
+  if mcp and name in mcp.names:
+    return clip(await mcp.run(name, args))
   try:
     if name == "bash":
       result = await session.exec(args["command"])
@@ -296,7 +299,7 @@ def conversation(system, session, prompt):
   ]
 
 
-async def agent(session, messages, tools, until, final=False):
+async def agent(session, messages, tools, until, final=False, mcp=None):
   """Runs the tool-calling loop on `messages` until the model answers.
 
   Prompts the model to wrap up immediately once fewer than `until` seconds
@@ -310,6 +313,7 @@ async def agent(session, messages, tools, until, final=False):
     until: Remaining task time threshold (in seconds) at which this step wraps
       up.
     final: Whether to record responses in `session.final_message`.
+    mcp: The role's `engineer.mcp.View`, whose tools are added to `tools`.
 
   Returns:
     The final text response produced by this agent step.
@@ -335,7 +339,7 @@ async def agent(session, messages, tools, until, final=False):
           client.chat.completions.create(
               model=MODEL,
               messages=marked(messages),
-              tools=tools,
+              tools=tools + (mcp.tools if mcp else []),
               tool_choice="none" if wrap_up else "auto",
               reasoning_effort=EFFORT,
               max_completion_tokens=MAX_OUTPUT_TOKENS,
@@ -393,7 +397,7 @@ async def agent(session, messages, tools, until, final=False):
       await session.log(
           f"{call['function']['name']} {call['function']['arguments'][:200]}"
       )
-      content = await run_tool(session, call["function"])
+      content = await run_tool(session, call["function"], mcp)
       messages.append(
           {"role": "tool", "tool_call_id": call["id"], "content": content}
       )

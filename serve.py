@@ -21,6 +21,7 @@ import taskbridge
 from engineer import blueprint
 from engineer import classify
 from engineer import loop
+from engineer import mcp
 
 WORKER = """You are an expert engineer working on a task in a Linux container with no internet access. Your tools \
 act inside it, and bash starts in {workdir}. The task's blueprint follows it: a frozen plan with a "done when" \
@@ -58,6 +59,12 @@ async def inventory(session):
   return [line for line in result.get("output", "").splitlines() if line.strip()]
 
 
+def conversation(system, session, prompt, view):
+  messages = loop.conversation(system, session, prompt)
+  messages[0]["content"] += view.prompt  # appended after formatting: tool names may hold braces
+  return messages
+
+
 async def solve(session):
   total = session.time_left()
 
@@ -71,23 +78,27 @@ async def solve(session):
   task = session.instruction
   kind = classify.classify(task, await inventory(session), bool(session.mcp_servers))
   budget = kind.budget
-  record("classify", kind.to_json())
+  catalog = await mcp.Catalog.connect(session)
+  reader = catalog.view(read_only=True, base_tools=len(loop.READ_ONLY))
+  writer = catalog.view(read_only=False, base_tools=len(loop.TOOLS))
+  record("classify", {**kind.to_json(), "mcp_tools": len(catalog.entries), "mcp_read_tools": len(reader.entries)})
   await session.log(f"classify: {kind.discipline}, {kind.tier} ({'; '.join(kind.reasons) or 'no reasons'})")
 
   hint = f"{task}\n\n## Rule-based classification (may be wrong)\n{json.dumps(kind.to_json())}"
   reply = await loop.agent(
       session,
-      loop.conversation(blueprint.PROMPT, session, hint),
+      conversation(blueprint.PROMPT, session, hint, reader),
       loop.READ_ONLY,
       until(1 - budget.plan_share),
+      mcp=reader,
   )
   bp = blueprint.parse(reply)
   record("blueprint", bp.to_json())
   await session.log(f"blueprint: {'parsed' if bp.parsed else 'not parsed, using raw plan'}")
   plan = blueprint.render(bp)
 
-  work = loop.conversation(WORKER, session, f"{task}\n\n## Blueprint\n{plan}")
-  summary = await loop.agent(session, work, loop.TOOLS, until(budget.check_share), final=True)
+  work = conversation(WORKER, session, f"{task}\n\n## Blueprint\n{plan}", writer)
+  summary = await loop.agent(session, work, loop.TOOLS, until(budget.check_share), final=True, mcp=writer)
   rounds = 0
   for _ in range(budget.fix_rounds):
     if not time_for(until(budget.check_share / 2)):
@@ -95,9 +106,10 @@ async def solve(session):
     review = f"## Task\n{task}\n\n## Blueprint\n{plan}\n\n## The engineer's brief\n{summary}"
     verdict = await loop.agent(
         session,
-        loop.conversation(VERIFIER, session, review),
+        conversation(VERIFIER, session, review, reader),
         loop.READ_ONLY,
         until(budget.check_share / 2),
+        mcp=reader,
     )
     await session.log(f"verifier: {verdict[:1000]}")
     passed = verdict.strip("*_. \r\n\t").upper() in ("", "PASS")
@@ -112,7 +124,7 @@ async def solve(session):
             " updated brief."
         ),
     })
-    summary = await loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True) or summary
+    summary = await loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True, mcp=writer) or summary
   record("done", {"fix_rounds": rounds, "seconds_left": session.time_left()})
   return summary or session.final_message
 

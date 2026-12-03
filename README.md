@@ -7,13 +7,13 @@ It starts from the official `plan-verify` sample (baseline A) and adds, one meas
 | Step | Adds |
 |---|---|
 | A | Baseline: the `plan-verify` sample as shipped |
-| B | Rule-based task classifier and a frozen per-task blueprint |
+| B | Rule-based task classifier, a frozen per-task blueprint, and the task's MCP tools (documents, spreadsheets, email, CAD) |
 | C | Review lenses with a proof rule, property and differential checks |
 | D | Targeted repair |
 | E | Calibrated budgets and an earned early stop |
 | F | Lessons replayed on held-out dev tasks |
 
-`taskbridge.py` is the official protocol implementation, copied unchanged.
+`taskbridge.py` is the official protocol implementation, copied unchanged. `engineer/mcp.py` is ported from the `custom-openai` sample: small tool catalogs become direct function tools, large ones sit behind `mcp_find` and `mcp_call`, and the planner and verifier get only tools that read (by `readOnlyHint`, else by a read verb such as `get_` or `list_`).
 
 ## Layout
 

@@ -27,8 +27,8 @@ class FakeSession:
 
 
 def scripted(replies, seen):
-  async def agent(session, messages, tools, until, final=False):
-    seen.append({"system": messages[0]["content"], "user": messages[-1]["content"], "tools": tools})
+  async def agent(session, messages, tools, until, final=False, mcp=None):
+    seen.append({"system": messages[0]["content"], "user": messages[-1]["content"], "tools": tools, "mcp": mcp})
     return replies.pop(0)
 
   return agent
@@ -77,3 +77,27 @@ def test_unparsed_plan_is_passed_through(run):
   assert seen[1]["user"].endswith("## Blueprint\njust do it carefully")
   assert records["blueprint"]["raw"] == "just do it carefully"
   assert any("not parsed" in line for line in session.logs)
+
+
+def test_roles_get_reader_and_writer_mcp_views(run, monkeypatch):
+  from engineer import mcp
+
+  class FakeServer:
+    name = "docs"
+
+    async def call(self, name, args):
+      return f"called {name}"
+
+  async def connect(session):
+    catalog = mcp.Catalog()
+    server = FakeServer()
+    catalog.entries = {"docs__get_page": (server, {"name": "get_page"}), "docs__edit_page": (server, {"name": "edit_page"})}
+    return catalog
+
+  monkeypatch.setattr(mcp.Catalog, "connect", connect)
+  _, seen, _, records = run([BP, "brief", "PASS"])
+  planner, worker, verifier = seen
+  assert planner["mcp"].names == {"docs__get_page"} == verifier["mcp"].names
+  assert worker["mcp"].names == {"docs__get_page", "docs__edit_page"}
+  assert "functions named <server>__<tool>" in worker["system"]
+  assert (records["classify"]["mcp_tools"], records["classify"]["mcp_read_tools"]) == (2, 1)
