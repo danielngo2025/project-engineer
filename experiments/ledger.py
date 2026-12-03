@@ -48,6 +48,9 @@ def rows(run_dir, label, dev_set=None):
   for t in results["tasks"]:
     pe = harness_lines(run_dir / t["trial"]) if t.get("trial") else {}
     bp = (pe.get("blueprint") or [{}])[-1]
+    cl = (pe.get("classify") or [{}])[-1]
+    first = (pe.get("review") or [{}])[0]
+    checks = first.get("checks") or {}
     tokens = t.get("tokens") or {}
     yield {
         "label": label,
@@ -61,7 +64,14 @@ def rows(run_dir, label, dev_set=None):
         "input_tokens": tokens.get("input"),
         "output_tokens": tokens.get("output"),
         "cache_tokens": tokens.get("cache"),
-        "tier": (pe.get("classify") or [{}])[-1].get("tier"),
+        "tier": cl.get("tier"),
+        # what the harness saw at run time, so a calibration table can be looked up during a task
+        "classified": cl.get("discipline"),
+        "base_tier": cl.get("base_tier") or cl.get("tier"),
+        # round 1's held checks were written and all passed: the point where calibration may skip the lenses
+        "checks_clean": checks.get("written", 0) > 0 and checks.get("passed") == checks.get("written"),
+        "lenses_ran": bool(first) and not first.get("skipped_lenses"),
+        "first_blocking": first.get("blocking"),
         "predicted": (bp.get("predictions") or {}).get("score"),
         "blueprint_parsed": bool(bp.get("parsed")),
         "fix_rounds": (pe.get("done") or [{}])[-1].get("fix_rounds"),

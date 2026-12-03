@@ -17,9 +17,9 @@ def make_run(tmp_path, name, scores):
   (trial / "agent").mkdir(parents=True)
   (trial / "agent" / "serve.log").write_text(
       "noise\n"
-      'PE classify {"tier": "low"}\n'
+      'PE classify {"tier": "medium", "base_tier": "low", "discipline": "civil"}\n'
       'PE blueprint {"predictions": {"score": 0.5}, "parsed": true}\n'
-      'PE review {"round": 1, "lenses": {"calculation": {"raised": 2, "proven": 1}}}\n'
+      'PE review {"round": 1, "checks": {"written": 2, "passed": 2}, "blocking": 1, "lenses": {"calculation": {"raised": 2, "proven": 1}}}\n'
       'PE review {"round": 2, "lenses": {"calculation": {"raised": 1, "dropped": 1}}}\n'
       'PE done {"fix_rounds": 1}\n'
   )
@@ -37,7 +37,9 @@ def test_rows_join_results_and_harness_lines(tmp_path):
   dev.write_text(DEV_SET)
   memo, route = ledger.rows(make_run(tmp_path, "r1", [0.7, 0.2]), "A", dev)
   assert memo["discipline"] == "civil" and route["discipline"] == "mechanical"
-  assert (memo["tier"], memo["predicted"], memo["fix_rounds"]) == ("low", 0.5, 1)
+  assert (memo["tier"], memo["predicted"], memo["fix_rounds"]) == ("medium", 0.5, 1)
+  assert (memo["classified"], memo["base_tier"], memo["checks_clean"], memo["first_blocking"]) == ("civil", "low", True, 1)
+  assert memo["lenses_ran"] and not route["checks_clean"]
   assert memo["blueprint_parsed"] and not route["blueprint_parsed"]
   assert route["predicted"] is None
   assert memo["lenses"] == {"calculation": {"raised": 3, "proven": 1, "dropped": 1}}

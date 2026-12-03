@@ -154,3 +154,23 @@ def test_unreadable_tester_reply_is_recorded(run):
   result, _, _, records = run([BP, "no checks needed", "brief", CLEAN, CLEAN])
   assert records["checks"] == {"readable": False, "written": []}
   assert result == "brief"
+
+
+def trust(monkeypatch):
+  from engineer import calibration
+  monkeypatch.setattr(calibration, "load", lambda: {"civil/low/claude-opus-5-5": {"skip_lenses": True}})
+
+
+def test_calibrated_group_skips_lenses_when_held_checks_pass(run, monkeypatch):
+  trust(monkeypatch)
+  result, seen, _, records = run([BP, CHECK, "brief v1"], codes={RUN: [0]})
+  assert result == "brief v1" and len(seen) == 3
+  assert records["review"] == {"round": 1, "checks": {"written": 1, "passed": 1, "failed": 0, "flaky": 0, "broken": 0},
+                               "skipped_lenses": True, "blocking": 0}
+  assert records["classify"]["calibration"]["skip_lenses"]
+
+
+def test_calibrated_group_still_reviews_without_checks(run, monkeypatch):
+  trust(monkeypatch)
+  _, seen, _, records = run([BP, NOCHECKS, "brief", CLEAN, CLEAN])
+  assert len(seen) == 5 and "skipped_lenses" not in records["review"]

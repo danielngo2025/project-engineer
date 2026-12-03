@@ -53,6 +53,17 @@ python experiments/ledger.py summary
 
 `summary` gives each label's mean, scores by discipline, the spread between repeated runs (a step's gain below it is noise) and the error of the blueprint's predicted scores.
 
+## Calibration
+
+`experiments/calibrate.py` grades the harness against its ledger rows, per discipline, rule tier and model:
+
+```sh
+python experiments/calibrate.py --label E            # print the table
+python experiments/calibrate.py --label E --write    # write engineer/calibration.json; commit it to apply
+```
+
+A group whose blueprint predictions run high gets one tier more budget. A group earns skipping the review lenses, when every held check passes in round 1, only once the Wilson upper bound on its bad rate (a low score, or a lens proving a gap anyway) is at most 0.2. Without a committed table the harness behaves as in step C.
+
 ## Fair play
 
 Rules and lessons use general engineering vocabulary and file types, never task names. The harness never reads grading scripts, reference files or `artifacts/`, and calls only the model in `submission.yaml`.
