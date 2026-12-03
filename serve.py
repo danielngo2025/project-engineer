@@ -24,6 +24,7 @@ from engineer import blueprint
 from engineer import calibration
 from engineer import checks
 from engineer import classify
+from engineer import lessons
 from engineer import loop
 from engineer import mcp
 from engineer import review
@@ -84,9 +85,11 @@ async def solve(session):
   catalog = await mcp.Catalog.connect(session)
   reader = catalog.view(read_only=True, base_tools=len(loop.READ_ONLY))
   writer = catalog.view(read_only=False, base_tools=len(loop.TOOLS))
+  chosen = lessons.pick(lessons.load(), kind.discipline)
+  learned = lessons.section(chosen)
   record("classify", {
       **kind.to_json(), "mcp_tools": len(catalog.entries), "mcp_read_tools": len(reader.entries),
-      "calibration": dataclasses.asdict(policy),
+      "calibration": dataclasses.asdict(policy), "lessons": [x["id"] for x in chosen],
   })
   await session.log(f"classify: {kind.discipline}, {kind.tier} ({'; '.join(kind.reasons) or 'no reasons'})")
 
@@ -110,7 +113,7 @@ async def solve(session):
   })
   tests = tests or []
   await checks.install(session, tests)
-  brief = f"{task}\n\n## Blueprint\n{plan}"
+  brief = f"{task}\n\n## Blueprint\n{plan}{learned}"
   if tests:
     brief += (
         "\n\n## Checks\nThese checks run on your deliverables when you finish; each exits 0 when it holds. Run"
@@ -128,7 +131,9 @@ async def solve(session):
       record("review", {"round": rounds + 1, "checks": counts, "skipped_lenses": True, "blocking": 0})
       await session.log("review: held checks all pass and calibration trusts them; lenses skipped")
       break
-    findings, unread = await review.review(session, kind, task, plan, summary, until(budget.check_share / 2), reader)
+    findings, unread = await review.review(
+        session, kind, task, plan + learned, summary, until(budget.check_share / 2), reader
+    )
     findings = review.merge(failed + findings)
     gaps = review.blocking(findings)
     await session.log(f"review: {len(findings)} findings, {len(gaps)} proven or unrefuted")
