@@ -97,7 +97,11 @@ async def solve(session):
   plan = blueprint.render(bp)
 
   tests = await checks.write(session, kind, task, plan, until(1 - budget.plan_share - TESTER_SHARE), reader)
-  record("checks", {"written": [{"name": c.name, "kind": c.kind, "hard": c.hard} for c in tests]})
+  record("checks", {
+      "readable": tests is not None,
+      "written": [{"name": c.name, "kind": c.kind, "hard": c.hard} for c in tests or []],
+  })
+  tests = tests or []
   await checks.install(session, tests)
   brief = f"{task}\n\n## Blueprint\n{plan}"
   if tests:

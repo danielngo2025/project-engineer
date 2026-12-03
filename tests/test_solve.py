@@ -139,7 +139,7 @@ def test_held_check_fails_twice_and_drives_the_fix(run):
   assert session.files["/tmp/pe-checks/settlement_limit.py"] == "assert False"
   assert "[critical] settlement_limit: FAILED: settlement 31 mm > 25 mm" in seen[-1]["user"]
   assert records["review"]["checks"] == {"written": 1, "passed": 0, "failed": 1, "flaky": 0, "broken": 0}
-  assert records["checks"]["written"] == [{"name": "settlement_limit", "kind": "property", "hard": True}]
+  assert records["checks"] == {"readable": True, "written": [{"name": "settlement_limit", "kind": "property", "hard": True}]}
   assert result == "brief v2"
 
 
@@ -148,3 +148,9 @@ def test_flaky_check_does_not_trigger_a_fix(run):
   assert records["review"]["checks"]["flaky"] == 1
   assert records["review"]["blocking"] == 0
   assert result == "brief v1"
+
+
+def test_unreadable_tester_reply_is_recorded(run):
+  result, _, _, records = run([BP, "no checks needed", "brief", CLEAN, CLEAN])
+  assert records["checks"] == {"readable": False, "written": []}
+  assert result == "brief"

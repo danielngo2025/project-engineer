@@ -15,7 +15,8 @@ def test_parse_cleans_names_kinds_and_limit():
   ]})
   parsed = checks.parse(reply, limit=2)
   assert [(c.name, c.kind, c.hard) for c in parsed] == [("load_sum", "differential", True), ("load_sum_2", "property", False)]
-  assert checks.parse("not json", 4) == []
+  assert checks.parse("not json", 4) is None
+  assert checks.parse('{"checks": []}', 4) == []
 
 
 def run_runner(tmp_path, script):

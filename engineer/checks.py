@@ -60,9 +60,12 @@ class Check:
 
 
 def parse(reply, limit):
-  data = blueprint.json_object(reply or "") or {}
+  """The tester's checks, or None when its reply holds no checks list."""
+  data = blueprint.json_object(reply or "")
+  if not isinstance(data, dict) or not isinstance(data.get("checks"), list):
+    return None
   out, names = [], set()
-  for c in data.get("checks") or []:
+  for c in data["checks"]:
     if not isinstance(c, dict) or not isinstance(c.get("script"), str) or not c["script"].strip():
       continue
     name = NAME.sub("_", str(c.get("name") or "check").lower()).strip("_")[:40] or "check"
