@@ -63,7 +63,7 @@ def test_prove_by_exit_code_and_refuse_writing_commands():
 def test_refuter_decides_open_serious_claims(monkeypatch):
   seen = []
 
-  async def agent(session, messages, tools, until, final=False, mcp=None):
+  async def agent(session, messages, tools, until, final=False, mcp=None, max_steps=None):
     seen.append(messages[-1]["content"])
     return '{"refuted": [2]}'
 

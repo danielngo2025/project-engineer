@@ -82,7 +82,8 @@ async def write(session, kind, task, plan, until, view):
   limit = LIMIT[kind.tier]
   messages = loop.conversation(PROMPT.replace("{limit}", str(limit)), session, f"## Task\n{task}\n\n## Blueprint\n{plan}")
   messages[0]["content"] += view.prompt
-  return parse(await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view), limit)
+  reply = await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view, max_steps=loop.STEPS["tester"])
+  return parse(reply, limit)
 
 
 async def install(session, checks):

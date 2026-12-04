@@ -113,6 +113,7 @@ async def solve(session):
       loop.READ_ONLY,
       until(1 - budget.plan_share),
       mcp=reader,
+      max_steps=loop.STEPS["planner"],
   ), "")
   bp = blueprint.parse(reply)
   record("blueprint", bp.to_json())

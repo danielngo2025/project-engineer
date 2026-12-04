@@ -23,13 +23,13 @@ import openai
 import taskbridge
 
 MODEL = os.environ["MODEL_NAME"]
-# The model's highest reasoning level: max for Claude, GLM, GPT-6 and
-# DeepSeek-V4, high for the others (Gemini refuses max). REASONING_EFFORT
-# overrides it.
-MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
-EFFORT = os.environ.get("REASONING_EFFORT") or (
-    "max" if any(m in MODEL.lower() for m in MAX_EFFORT_MODELS) else "high"
-)
+# "high" for every model: max cost GLM ~1.5k output tokens a call on dev runs, and Stage 2 ranks on cost too.
+# REASONING_EFFORT overrides it.
+EFFORT = os.environ.get("REASONING_EFFORT") or "high"
+# Prompt tokens above which old tool results are cut, so a 1M-token window doesn't resend the whole history
+CONTEXT_BUDGET = int(os.environ.get("CONTEXT_BUDGET", "80000"))
+# Tool turns a read-only role gets before it must answer; the worker is bounded by time only
+STEPS = {"planner": 40, "tester": 30, "lens": 20, "refuter": 12}
 # a fix round wraps up this long before the time limit, and a wrap-up call may
 # take as long
 WRAP_UP_SEC = 240
@@ -299,7 +299,7 @@ def conversation(system, session, prompt):
   ]
 
 
-async def agent(session, messages, tools, until, final=False, mcp=None):
+async def agent(session, messages, tools, until, final=False, mcp=None, max_steps=None):
   """Runs the tool-calling loop on `messages` until the model answers.
 
   Prompts the model to wrap up immediately once fewer than `until` seconds
@@ -314,22 +314,23 @@ async def agent(session, messages, tools, until, final=False, mcp=None):
       up.
     final: Whether to record responses in `session.final_message`.
     mcp: The role's `engineer.mcp.View`, whose tools are added to `tools`.
+    max_steps: Tool turns before the role is asked to answer, or None for no cap.
 
   Returns:
     The final text response produced by this agent step.
   """
   # head: the start of an answer cut off at the output limit
-  nudges, head, waits = 0, "", iter(RETRY_WAITS)
+  nudges, head, waits, steps = 0, "", iter(RETRY_WAITS), 0
   while True:
     left = session.time_left()  # None when the task has no time limit
-    wrap_up = left is not None and left < until
+    wrap_up = (left is not None and left < until) or (max_steps is not None and steps >= max_steps)
     if wrap_up and messages[-1:] != [WRAP_UP]:  # asked once, also on a retry
       messages.append(dict(WRAP_UP))
     # A call still running when the wrap-up starts is stopped. The wrap-up call
     # itself gets at most WRAP_UP_SEC and stops at the time limit; if it takes
     # longer, the step returns head, its answer so far.
     if left is None:
-      timeout = None
+      timeout = WRAP_UP_SEC if wrap_up else None
     elif wrap_up:
       timeout = min(WRAP_UP_SEC, left)
     else:
@@ -363,6 +364,8 @@ async def agent(session, messages, tools, until, final=False, mcp=None):
           reply.usage.completion_tokens,
           getattr(details, "cached_tokens", 0) or 0,
       )
+      if reply.usage.prompt_tokens > CONTEXT_BUDGET:
+        await shorten(session, messages)
     message, cut = (
         reply.choices[0].message,
         reply.choices[0].finish_reason == "length",
@@ -391,7 +394,7 @@ async def agent(session, messages, tools, until, final=False, mcp=None):
           ),
       })
       continue
-    nudges, head = 0, ""
+    nudges, head, steps = 0, "", steps + 1
     messages.append(turn)
     for call in turn["tool_calls"]:
       await session.log(
