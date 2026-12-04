@@ -13,6 +13,7 @@ import re
 import statistics
 
 LEDGER = pathlib.Path(__file__).with_name("ledger.jsonl")
+PRICES = {k: v for k, v in json.loads(pathlib.Path(__file__).with_name("prices.json").read_text()).items() if k[0] != "_"}
 LINE = re.compile(r"PE (classify|blueprint|review|done) (\{.*\})\s*$")
 
 
@@ -59,11 +60,14 @@ def rows(run_dir, label, dev_set=None):
         "task": t["id"],
         "discipline": disc.get(t["id"], "unknown"),
         "measured": t.get("measured", False),
+        "kind": t.get("kind"),
+        "status": t.get("status"),
         "score": t.get("score", 0.0),
         "seconds": t.get("seconds"),
         "input_tokens": tokens.get("input"),
         "output_tokens": tokens.get("output"),
         "cache_tokens": tokens.get("cache"),
+        "cost": cost(results.get("model"), tokens),
         "tier": cl.get("tier"),
         # what the harness saw at run time, so a calibration table can be looked up during a task
         "classified": cl.get("discipline"),
@@ -79,6 +83,16 @@ def rows(run_dir, label, dev_set=None):
         # per lens over every review round: raised, proven, unrefuted, dropped
         "lenses": lens_totals(pe.get("review") or []),
     }
+
+
+def cost(model, tokens):
+  """Model cost in USD from the price table, or None when the model or its token counts are unknown."""
+  price = PRICES.get((model or "").split("/")[-1])
+  if not price or not tokens or tokens.get("output") is None:
+    return None
+  cached = tokens.get("cache") or 0
+  fresh = max((tokens.get("input") or 0) - cached, 0)
+  return round((fresh * price["input"] + cached * price["cache"] + tokens["output"] * price["output"]) / 1e6, 4)
 
 
 def lens_totals(reviews):
@@ -125,6 +139,7 @@ def summary(records):
         "by_discipline": {k: round(statistics.fmean(v), 4) for k, v in sorted(disciplines.items())},
         "prediction_rmse": round(math.sqrt(statistics.fmean((p - s) ** 2 for p, s in pairs)), 4) if pairs else None,
         "tokens_out": sum(r["output_tokens"] or 0 for r in rs),
+        "cost_per_task": round(statistics.fmean(costs), 4) if (costs := [r["cost"] for r in rs if r.get("cost") is not None]) else None,
     }
   return report
 
