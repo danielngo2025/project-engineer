@@ -214,3 +214,11 @@ def test_lens_failure_does_not_crash_the_task(monkeypatch, capsys):
   result = asyncio.run(harness.solve(FakeSession()))
   assert result == "brief"
   assert 'PE fault {"stage": "review"' in capsys.readouterr().err
+
+
+def test_spent_budget_skips_lenses_but_fixes_failed_checks(run, monkeypatch):
+  monkeypatch.setattr(harness, "REVIEW_BUDGET_SHARE", 0.0)
+  result, seen, _, records = run([BP, CHECK, "brief v1", "brief v2"], codes={RUN: [1, 1]})
+  assert result == "brief v2" and len(seen) == 4
+  assert records["review"]["skipped_lenses"] == "budget"
+  assert "settlement_limit" in seen[-1]["user"]
