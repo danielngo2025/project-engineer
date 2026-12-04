@@ -39,6 +39,9 @@ tolerance) or "format" (the deliverable opens and holds the parts the task names
 - "script": a self-contained python3 script that reads the deliverables at their exact paths and uses assert (with \
 a message giving expected and actual) for each condition. First assert that each file it reads exists. Use only the \
 standard library unless the files show a package is installed. It must not change any file.
+Make each check at least as strict as the task's own rules: the exact limits, units and tolerances it states, \
+and the full size of each element (including insulation, clearances and fittings), never centrelines or simplified \
+shapes. A check that passes on a wrong deliverable is worse than none.
 Write at most {limit} checks, the ones most likely to catch a wrong deliverable."""
 NAME = re.compile(r"[^a-z0-9_]+")
 
