@@ -25,6 +25,8 @@ ple-workspace/
   project-engineer/    # this repo: the entry
 ```
 
+In this repo, `serve.py` is the entry the evaluator starts, `harness.py` holds the per-task pipeline, `engineer/` its parts (classifier, blueprint, checks, review lenses, calibration, lessons, MCP), and `experiments/` the offline tools (ledger, calibration, lessons).
+
 ## Run
 
 From `ple/`, with Docker, uv, Harbor 0.20.0 and a model proxy (see the PLE README):

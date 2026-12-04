@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-import serve
+import harness
 from engineer import loop
 
 
@@ -49,7 +49,7 @@ def run(monkeypatch, capsys):
     monkeypatch.setattr(loop, "agent", scripted(list(replies), seen))
     session = FakeSession()
     session.codes = codes or {}
-    result = asyncio.run(serve.solve(session))
+    result = asyncio.run(harness.solve(session))
     records = [line.split(" ", 2) for line in capsys.readouterr().err.splitlines() if line.startswith("PE ")]
     return result, seen, session, {kind: json.loads(data) for _, kind, data in records}
 
