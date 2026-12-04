@@ -47,6 +47,8 @@ def rows(run_dir, label, dev_set=None):
   results = json.loads((run_dir / "results.json").read_text(encoding="utf-8"))
   disc = domains(dev_set) if dev_set else {}
   for t in results["tasks"]:
+    if t.get("kind") == "not run":
+      continue  # a stopped run's unstarted tasks are no evidence either way
     pe = harness_lines(run_dir / t["trial"]) if t.get("trial") else {}
     bp = (pe.get("blueprint") or [{}])[-1]
     cl = (pe.get("classify") or [{}])[-1]
