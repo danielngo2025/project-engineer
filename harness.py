@@ -25,6 +25,7 @@ from engineer import blueprint
 from engineer import calibration
 from engineer import checks
 from engineer import classify
+from engineer import lean
 from engineer import lessons
 from engineer import loop
 from engineer import mcp
@@ -43,6 +44,8 @@ results, Deviations from the blueprint, Known limits."""
 TESTER_SHARE = 0.05
 # Past this share of the call budget, a round runs the held checks but not the lenses
 REVIEW_BUDGET_SHARE = 0.75
+# "lean" (plan, work, verify) or "full" (blueprint, held checks, lenses)
+PIPELINE = "lean"
 # Files beyond this many are counted, not listed: the classifier only needs the count.
 INVENTORY_CAP = 2000
 
@@ -84,6 +87,12 @@ def conversation(system, session, prompt, view):
 
 
 async def solve(session):
+  if PIPELINE == "lean":
+    return await lean.solve(session, soft, await inventory(session))
+  return await solve_full(session)
+
+
+async def solve_full(session):
   total = session.time_left()
 
   def until(share):

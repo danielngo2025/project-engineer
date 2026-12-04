@@ -49,7 +49,7 @@ def run(monkeypatch, capsys):
     monkeypatch.setattr(loop, "agent", scripted(list(replies), seen))
     session = FakeSession()
     session.codes = codes or {}
-    result = asyncio.run(harness.solve(session))
+    result = asyncio.run(harness.solve_full(session))
     records = [line.split(" ", 2) for line in capsys.readouterr().err.splitlines() if line.startswith("PE ")]
     return result, seen, session, {kind: json.loads(data) for _, kind, data in records}
 
@@ -202,7 +202,7 @@ def failing_at(replies, seen, stage_index):
 def test_planner_failure_still_runs_the_worker(monkeypatch, capsys):
   seen = []
   monkeypatch.setattr(loop, "agent", failing_at([NOCHECKS, "brief", CLEAN, CLEAN], seen, 1))
-  result = asyncio.run(harness.solve(FakeSession()))
+  result = asyncio.run(harness.solve_full(FakeSession()))
   assert result == "brief"
   err = capsys.readouterr().err
   assert 'PE fault {"stage": "planner"' in err and "PE done" in err
@@ -211,7 +211,7 @@ def test_planner_failure_still_runs_the_worker(monkeypatch, capsys):
 def test_lens_failure_does_not_crash_the_task(monkeypatch, capsys):
   seen = []
   monkeypatch.setattr(loop, "agent", failing_at([BP, NOCHECKS, "brief", CLEAN], seen, 4))
-  result = asyncio.run(harness.solve(FakeSession()))
+  result = asyncio.run(harness.solve_full(FakeSession()))
   assert result == "brief"
   assert 'PE fault {"stage": "review"' in capsys.readouterr().err
 
