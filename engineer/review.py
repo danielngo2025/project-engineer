@@ -162,7 +162,7 @@ async def refute(session, findings, until, view):
   )
   messages = loop.conversation(REFUTE, session, f"## Claims\n{claims}")
   messages[0]["content"] += view.prompt
-  reply = await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view)
+  reply = await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view, max_steps=loop.STEPS["refuter"])
   data = blueprint.json_object(reply or "") or {}
   refuted = {n for n in data.get("refuted") or [] if isinstance(n, int)}
   for n, f in enumerate(open_, 1):
@@ -179,7 +179,7 @@ async def review(session, kind, task, plan, brief, until, view):
     async with gate:
       messages = loop.conversation(lens_prompt(name, kind.discipline), session, context)
       messages[0]["content"] += view.prompt
-      reply = await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view)
+      reply = await loop.agent(session, messages, loop.READ_ONLY, until, mcp=view, max_steps=loop.STEPS["lens"])
       return parse(name, reply)
 
   replies = dict(zip(names, await asyncio.gather(*(run(n) for n in names))))

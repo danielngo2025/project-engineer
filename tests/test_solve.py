@@ -35,7 +35,7 @@ class FakeSession:
 
 
 def scripted(replies, seen):
-  async def agent(session, messages, tools, until, final=False, mcp=None):
+  async def agent(session, messages, tools, until, final=False, mcp=None, max_steps=None):
     seen.append({"system": messages[0]["content"], "user": messages[-1]["content"], "tools": tools, "mcp": mcp})
     return replies.pop(0)
 
@@ -189,7 +189,7 @@ def failing_at(replies, seen, stage_index):
   """A scripted agent whose call number stage_index raises a model error the loop can't recover from."""
   calls = {"n": 0}
 
-  async def agent(session, messages, tools, until, final=False, mcp=None):
+  async def agent(session, messages, tools, until, final=False, mcp=None, max_steps=None):
     calls["n"] += 1
     seen.append({"system": messages[0]["content"], "user": messages[-1]["content"], "tools": tools})
     if calls["n"] == stage_index:
