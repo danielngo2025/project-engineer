@@ -62,3 +62,19 @@ def test_prompt_over_budget_cuts_old_tool_results(monkeypatch):
   tools = [m for m in messages if m["role"] == "tool"]
   assert any("cut to save context" in m["content"] for m in tools)
   assert any("context full" in line for line in session.logs)
+
+
+def test_leaked_harmony_call_is_run(monkeypatch):
+  seen = []
+  leaked = reply(100, tool=False, text='<|start|>assistant<|channel|>analysis to=functions.bash code<|message|>'
+                 '{"command":"ls"}<|call|>')
+  fake(monkeypatch, [leaked, reply(100, tool=False, text="final <|end|>")], seen)
+  messages = loop.conversation("sys {workdir}", Session(), "go")
+  assert asyncio.run(loop.agent(Session(), messages, loop.READ_ONLY, 0)) == "final"
+  assert messages[2]["tool_calls"][0]["function"] == {"name": "bash", "arguments": '{"command":"ls"}'}
+  assert messages[3]["role"] == "tool"
+
+
+def test_leaked_calls_parse():
+  assert loop.leaked_calls("plain answer") == []
+  assert loop.leaked_calls("to=functions.read_file json<|message|>{\"path\": \"a\"}")[0]["function"]["name"] == "read_file"
