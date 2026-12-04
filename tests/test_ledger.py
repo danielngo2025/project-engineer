@@ -53,3 +53,11 @@ def test_summary_reports_spread_and_prediction_error(tmp_path):
   assert s["run_spread"] == 0.1
   assert s["task_spread_mean"] == 0.1
   assert s["prediction_rmse"] == 0.1414
+
+
+def test_tasks_never_run_are_skipped(tmp_path):
+  run = tmp_path / "r"
+  run.mkdir()
+  (run / "results.json").write_text(json.dumps({"model": "m", "tasks": [
+      {"id": "a", "kind": "not run", "score": 0.0}, {"id": "b", "kind": "ok", "score": 0.5, "measured": True}]}))
+  assert [r["task"] for r in ledger.rows(run, "X")] == ["b"]
