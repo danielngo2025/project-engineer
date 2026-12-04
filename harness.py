@@ -14,6 +14,7 @@
 
 """The harness: classify, blueprint, write checks, work, review and fix, for each task the evaluator sends."""
 
+import asyncio
 import dataclasses
 import json
 import os
@@ -49,6 +50,18 @@ def record(kind, data):
   print(f"PE {kind} {json.dumps(data, default=str)}", file=sys.stderr, flush=True)
 
 
+async def soft(session, stage, step, fallback):
+  """Awaits a stage; a failure is logged and recorded, and the task goes on with the fallback instead of crashing."""
+  try:
+    return await step
+  except asyncio.CancelledError:
+    raise
+  except Exception as exc:  # pylint: disable=broad-except
+    record("fault", {"stage": stage, "error": f"{type(exc).__name__}: {str(exc)[:300]}"})
+    await session.log(f"{stage} failed ({type(exc).__name__}); going on without it")
+    return fallback
+
+
 async def inventory(session):
   """Lists the task's files under workdir, or nothing when workdir is the container root."""
   if session.workdir in ("", "/"):
@@ -82,7 +95,7 @@ async def solve(session):
   kind = classify.classify(task, await inventory(session), bool(session.mcp_servers))
   kind, policy = calibration.adjust(kind, os.environ.get("MODEL_NAME", ""), calibration.load())
   budget = kind.budget
-  catalog = await mcp.Catalog.connect(session)
+  catalog = await soft(session, "mcp", mcp.Catalog.connect(session), mcp.Catalog())
   reader = catalog.view(read_only=True, base_tools=len(loop.READ_ONLY))
   writer = catalog.view(read_only=False, base_tools=len(loop.TOOLS))
   chosen = lessons.pick(lessons.load(), kind.discipline)
@@ -94,25 +107,29 @@ async def solve(session):
   await session.log(f"classify: {kind.discipline}, {kind.tier} ({'; '.join(kind.reasons) or 'no reasons'})")
 
   hint = f"{task}\n\n## Rule-based classification (may be wrong)\n{json.dumps(kind.to_json())}"
-  reply = await loop.agent(
+  reply = await soft(session, "planner", loop.agent(
       session,
       conversation(blueprint.PROMPT, session, hint, reader),
       loop.READ_ONLY,
       until(1 - budget.plan_share),
       mcp=reader,
-  )
+  ), "")
   bp = blueprint.parse(reply)
   record("blueprint", bp.to_json())
   await session.log(f"blueprint: {'parsed' if bp.parsed else 'not parsed, using raw plan'}")
   plan = blueprint.render(bp)
 
-  tests = await checks.write(session, kind, task, plan, until(1 - budget.plan_share - TESTER_SHARE), reader)
+  tests = await soft(
+      session, "tester", checks.write(session, kind, task, plan, until(1 - budget.plan_share - TESTER_SHARE), reader),
+      None,
+  )
   record("checks", {
       "readable": tests is not None,
       "written": [{"name": c.name, "kind": c.kind, "hard": c.hard} for c in tests or []],
   })
   tests = tests or []
-  await checks.install(session, tests)
+  if await soft(session, "install checks", checks.install(session, tests), False) is False:
+    tests = []
   brief = f"{task}\n\n## Blueprint\n{plan}{learned}"
   if tests:
     brief += (
@@ -121,19 +138,22 @@ async def solve(session):
         f"{checks.listing(tests)}"
     )
   work = conversation(WORKER, session, brief, writer)
-  summary = await loop.agent(session, work, loop.TOOLS, until(budget.check_share), final=True, mcp=writer)
+  summary = await soft(
+      session, "worker", loop.agent(session, work, loop.TOOLS, until(budget.check_share), final=True, mcp=writer), None
+  )
   rounds = 0
   for _ in range(budget.fix_rounds):
     if not time_for(until(budget.check_share / 2)):
       break
-    failed, counts = await checks.run(session, tests)
+    no_verdict = ([], {"written": len(tests), "passed": 0, "failed": 0, "flaky": 0, "broken": len(tests)})
+    failed, counts = await soft(session, "checks", checks.run(session, tests), no_verdict)
     if policy.skip_lenses and tests and counts["passed"] == counts["written"]:
       record("review", {"round": rounds + 1, "checks": counts, "skipped_lenses": True, "blocking": 0})
       await session.log("review: held checks all pass and calibration trusts them; lenses skipped")
       break
-    findings, unread = await review.review(
-        session, kind, task, plan + learned, summary, until(budget.check_share / 2), reader
-    )
+    findings, unread = await soft(session, "review", review.review(
+        session, kind, task, plan + learned, summary or "", until(budget.check_share / 2), reader
+    ), ([], ["all"]))
     findings = review.merge(failed + findings)
     gaps = review.blocking(findings)
     await session.log(f"review: {len(findings)} findings, {len(gaps)} proven or unrefuted")
@@ -150,7 +170,9 @@ async def solve(session):
             " run each check given, then reply with your updated brief."
         ),
     })
-    summary = await loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True, mcp=writer) or summary
+    summary = await soft(
+        session, "fix", loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True, mcp=writer), None
+    ) or summary
   record("done", {"fix_rounds": rounds, "seconds_left": session.time_left()})
   return summary or session.final_message
 

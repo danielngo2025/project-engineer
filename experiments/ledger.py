@@ -14,7 +14,7 @@ import statistics
 
 LEDGER = pathlib.Path(__file__).with_name("ledger.jsonl")
 PRICES = {k: v for k, v in json.loads(pathlib.Path(__file__).with_name("prices.json").read_text()).items() if k[0] != "_"}
-LINE = re.compile(r"PE (classify|blueprint|review|done) (\{.*\})\s*$")
+LINE = re.compile(r"PE (classify|blueprint|review|done|fault) (\{.*\})\s*$")
 
 
 def domains(dev_set):
@@ -80,6 +80,7 @@ def rows(run_dir, label, dev_set=None):
         "predicted": (bp.get("predictions") or {}).get("score"),
         "blueprint_parsed": bool(bp.get("parsed")),
         "fix_rounds": (pe.get("done") or [{}])[-1].get("fix_rounds"),
+        "faults": [f.get("stage") for f in pe.get("fault") or []],
         # per lens over every review round: raised, proven, unrefuted, dropped
         "lenses": lens_totals(pe.get("review") or []),
     }
