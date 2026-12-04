@@ -1,0 +1,6 @@
+{
+  "_note": "USD per million tokens on Vertex AI, from third-party listings (Bifrost, Oct 2026); check Google's pricing page. cache: price of cached input.",
+  "glm-5.2": {"input": 1.40, "cache": 0.14, "output": 4.40},
+  "gpt-oss-120b": {"input": 0.09, "cache": 0.09, "output": 0.36},
+  "gemma-4-26b": {"input": 0.10, "cache": 0.10, "output": 0.40}
+}
