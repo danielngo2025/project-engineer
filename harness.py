@@ -41,6 +41,8 @@ results, Deviations from the blueprint, Known limits."""
 
 # The tester wraps up after this share of the task's time, counted after the planner's.
 TESTER_SHARE = 0.05
+# Past this share of the call budget, a round runs the held checks but not the lenses
+REVIEW_BUDGET_SHARE = 0.75
 # Files beyond this many are counted, not listed: the classifier only needs the count.
 INVENTORY_CAP = 2000
 
@@ -148,6 +150,18 @@ async def solve(session):
       break
     no_verdict = ([], {"written": len(tests), "passed": 0, "failed": 0, "flaky": 0, "broken": len(tests)})
     failed, counts = await soft(session, "checks", checks.run(session, tests), no_verdict)
+    if loop.calls_used(session) >= REVIEW_BUDGET_SHARE * loop.CALL_BUDGET:
+      record("review", {"round": rounds + 1, "checks": counts, "skipped_lenses": "budget", "blocking": len(failed)})
+      await session.log("review: call budget mostly used; lenses skipped")
+      if not failed or not time_for(loop.WRAP_UP_SEC) or loop.calls_used(session) >= loop.CALL_BUDGET:
+        break
+      rounds += 1
+      work.append({"role": "user", "content": f"These held checks fail:\n{review.fix_request(failed)}\n\nFix them,"
+                   " run each check given, then reply with your updated brief."})
+      summary = await soft(
+          session, "fix", loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True, mcp=writer), None
+      ) or summary
+      continue
     if policy.skip_lenses and tests and counts["passed"] == counts["written"]:
       record("review", {"round": rounds + 1, "checks": counts, "skipped_lenses": True, "blocking": 0})
       await session.log("review: held checks all pass and calibration trusts them; lenses skipped")
@@ -174,6 +188,6 @@ async def solve(session):
     summary = await soft(
         session, "fix", loop.agent(session, work, loop.TOOLS, loop.WRAP_UP_SEC, final=True, mcp=writer), None
     ) or summary
-  record("done", {"fix_rounds": rounds, "seconds_left": session.time_left()})
+  record("done", {"fix_rounds": rounds, "seconds_left": session.time_left(), "calls": loop.calls_used(session)})
   return summary or session.final_message
 

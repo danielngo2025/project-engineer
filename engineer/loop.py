@@ -27,9 +27,15 @@ MODEL = os.environ["MODEL_NAME"]
 # REASONING_EFFORT overrides it.
 EFFORT = os.environ.get("REASONING_EFFORT") or "high"
 # Prompt tokens above which old tool results are cut, so a 1M-token window doesn't resend the whole history
-CONTEXT_BUDGET = int(os.environ.get("CONTEXT_BUDGET", "80000"))
-# Tool turns a read-only role gets before it must answer; the worker is bounded by time only
-STEPS = {"planner": 40, "tester": 30, "lens": 20, "refuter": 12}
+CONTEXT_BUDGET = int(os.environ.get("CONTEXT_BUDGET", "40000"))
+# Model calls per task across all roles; once used, every role wraps up (dev runs cost ~$7/task without it)
+CALL_BUDGET = int(os.environ.get("CALL_BUDGET", "150"))
+# Tool turns a read-only role gets before it must answer; the worker is bounded by time and CALL_BUDGET
+STEPS = {"planner": 20, "tester": 15, "lens": 10, "refuter": 6}
+
+
+def calls_used(session):
+  return getattr(session, "pe_calls", 0)
 # a fix round wraps up this long before the time limit, and a wrap-up call may
 # take as long
 WRAP_UP_SEC = 240
@@ -334,7 +340,11 @@ async def agent(session, messages, tools, until, final=False, mcp=None, max_step
   nudges, head, waits, steps = 0, "", iter(RETRY_WAITS), 0
   while True:
     left = session.time_left()  # None when the task has no time limit
-    wrap_up = (left is not None and left < until) or (max_steps is not None and steps >= max_steps)
+    wrap_up = (
+        (left is not None and left < until)
+        or (max_steps is not None and steps >= max_steps)
+        or calls_used(session) >= CALL_BUDGET
+    )
     if wrap_up and messages[-1:] != [WRAP_UP]:  # asked once, also on a retry
       messages.append(dict(WRAP_UP))
     # A call still running when the wrap-up starts is stopped. The wrap-up call
@@ -346,6 +356,7 @@ async def agent(session, messages, tools, until, final=False, mcp=None, max_step
       timeout = min(WRAP_UP_SEC, left)
     else:
       timeout = left - until
+    session.pe_calls = calls_used(session) + 1
     try:
       reply = await asyncio.wait_for(
           client.chat.completions.create(

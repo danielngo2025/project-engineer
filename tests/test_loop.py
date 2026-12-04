@@ -78,3 +78,13 @@ def test_leaked_harmony_call_is_run(monkeypatch):
 def test_leaked_calls_parse():
   assert loop.leaked_calls("plain answer") == []
   assert loop.leaked_calls("to=functions.read_file json<|message|>{\"path\": \"a\"}")[0]["function"]["name"] == "read_file"
+
+
+def test_call_budget_wraps_up_every_role(monkeypatch):
+  seen = []
+  fake(monkeypatch, [reply(100), reply(100, tool=False, text="answer")], seen)
+  session = Session()
+  session.pe_calls = loop.CALL_BUDGET - 1
+  messages = loop.conversation("sys {workdir}", session, "go")
+  assert asyncio.run(loop.agent(session, messages, loop.TOOLS, 0)) == "answer"
+  assert [s["tool_choice"] for s in seen] == ["auto", "none"]
