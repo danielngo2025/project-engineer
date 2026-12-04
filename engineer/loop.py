@@ -58,6 +58,9 @@ MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "32000"))
 # breakpoints) so each turn reads the prior conversation from cache. Other
 # providers cache automatically without markers.
 CACHE_MARK = "claude" in MODEL.lower()
+# gpt-oss on some endpoints returns a tool call as raw harmony text in the content instead of tool_calls
+HARMONY_CALL = re.compile(r"to=functions\.(\w+)[^<]*<\|message\|>(.*?)(?:<\|call\|>|$)", re.S)
+HARMONY_TOKEN = re.compile(r"<\|[a-z_]+\|>")
 # the planner wraps up once it has used this share of the task's time
 PLAN_SHARE = 0.1
 # the worker wraps up when this share is left, to keep time for checking and
@@ -251,6 +254,14 @@ async def recover(session, messages, exc, waits, until):
   return True
 
 
+def leaked_calls(content):
+  """Tool calls written as raw harmony text in a reply's content, as structured tool_calls."""
+  return [
+      {"id": f"leaked-{n}", "type": "function", "function": {"name": name, "arguments": args.strip() or "{}"}}
+      for n, (name, args) in enumerate(HARMONY_CALL.findall(content or ""))
+  ]
+
+
 async def shorten(session, messages):
   """Truncates the older half of long tool results to `CUT_KEEP` characters.
 
@@ -370,19 +381,28 @@ async def agent(session, messages, tools, until, final=False, mcp=None, max_step
         reply.choices[0].message,
         reply.choices[0].finish_reason == "length",
     )
-    text = head + (message.content or "")
+    calls = message.tool_calls or leaked_calls(message.content)
+    content = message.content
+    if not message.tool_calls and calls:
+      content = ""  # the leaked text was the call itself
+    elif content and HARMONY_TOKEN.search(content):
+      content = HARMONY_TOKEN.sub("", content).strip()
+    text = head + (content or "")
     if final and text:
       session.final_message = text
     # sent back as returned: Gemini refuses a tool call without its thought
     # signature
     turn = message.model_dump(exclude_none=True)
-    if wrap_up or not message.tool_calls:
+    turn["content"] = content
+    if calls and not message.tool_calls:
+      turn["tool_calls"] = calls
+    if wrap_up or not calls:
       turn.pop("tool_calls", None)  # calls made at the wrap-up are not run
-      if message.content:
+      if content:
         # a fix round, or the request to go on after a cut-off reply, continues
         # from this answer
         messages.append(turn)
-      if wrap_up or (message.content and not cut) or nudges == MAX_NUDGES:
+      if wrap_up or (content and not cut) or nudges == MAX_NUDGES:
         return text
       nudges, head = nudges + 1, text
       messages.append({
