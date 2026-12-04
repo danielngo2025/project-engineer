@@ -183,3 +183,34 @@ def test_lessons_reach_worker_and_lenses(run, monkeypatch):
   assert "## Lessons from earlier work\nMistakes" in seen[2]["user"]
   assert all("State units on every result." in lens["user"] for lens in seen[3:])
   assert records["classify"]["lessons"] == ["units"]
+
+
+def failing_at(replies, seen, stage_index):
+  """A scripted agent whose call number stage_index raises a model error the loop can't recover from."""
+  calls = {"n": 0}
+
+  async def agent(session, messages, tools, until, final=False, mcp=None):
+    calls["n"] += 1
+    seen.append({"system": messages[0]["content"], "user": messages[-1]["content"], "tools": tools})
+    if calls["n"] == stage_index:
+      raise RuntimeError("400 invalid request")
+    return replies.pop(0)
+
+  return agent
+
+
+def test_planner_failure_still_runs_the_worker(monkeypatch, capsys):
+  seen = []
+  monkeypatch.setattr(loop, "agent", failing_at([NOCHECKS, "brief", CLEAN, CLEAN], seen, 1))
+  result = asyncio.run(harness.solve(FakeSession()))
+  assert result == "brief"
+  err = capsys.readouterr().err
+  assert 'PE fault {"stage": "planner"' in err and "PE done" in err
+
+
+def test_lens_failure_does_not_crash_the_task(monkeypatch, capsys):
+  seen = []
+  monkeypatch.setattr(loop, "agent", failing_at([BP, NOCHECKS, "brief", CLEAN], seen, 4))
+  result = asyncio.run(harness.solve(FakeSession()))
+  assert result == "brief"
+  assert 'PE fault {"stage": "review"' in capsys.readouterr().err
