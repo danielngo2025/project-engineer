@@ -1,6 +1,6 @@
 <!-- Kaggle Writeup. Under 2,000 words. Numbers come from experiments/ledger.jsonl. -->
 
-**Commit:** `TBD-40-char-sha` · **Repo:** https://github.com/danielngo2025/project-engineer · **Model:** `google-cloud/glm-5.2`
+**Commit:** `4942ad117435e7493057d5d11d33851e057b520f` · **Repo:** https://github.com/danielngo2025/project-engineer · **Model:** `google-cloud/glm-5.2`
 
 # Project Engineer: what process buys a mid-size open model, and what it costs
 
