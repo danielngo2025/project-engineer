@@ -1,153 +1,178 @@
 <!-- Kaggle Writeup. Under 2,000 words. Numbers come from experiments/ledger.jsonl. -->
 
-**Commit:** `4942ad117435e7493057d5d11d33851e057b520f` · **Repo:** https://github.com/danielngo2025/project-engineer · **Model:** `google-cloud/glm-5.2`
+# Project Engineer: on a mid-size open model, compute beats process
 
-# Project Engineer: what process buys a mid-size open model, and what it costs
+- Repo: https://github.com/danielngo2025/project-engineer
+- Commit SHA: 4942ad117435e7493057d5d11d33851e057b520f
+- Primary model_api: google-cloud/glm-5.2
+- Other models tested: google-cloud/gpt-oss-120b
+- Dev score (29 tasks): 0.160 | $3.26/task | 81 min/task (GLM 5.2 as judge; see §5)
 
-**Headline.** Our entry runs GLM 5.2 through a six-stage engineering pipeline: blueprint, held checks, proof-gated
-review. It scores **0.160 on the 29 dev tasks at $3.26 per task**. The honest finding is that **the kit's own
-plan-verify sample beat every variant we built**. On the 8 tasks all variants share, the sample scores 0.176 at $6.32
-per task and our entry 0.063 at $2.90. Seven controlled runs show why. At this model's level, score follows compute,
-and every stage we added competes with the worker for the same budget. Checks the model writes for itself pass on
-wrong work: in 9 tasks every one of our held checks passed, and none of those scored above 0.37.
+## 1. Insights & Failures (25 pts)
 
-## 1. The harness (Figure 1)
+Our entry runs GLM 5.2 through a six-stage engineering pipeline: blueprint, held checks, proof-gated review. **The
+kit's own plan-verify sample beat every variant we built**, and seven controlled runs show why:
 
-![Architecture](figures/architecture.png)
+- **Compute, not structure, sets the score at this level.** Going from 60 to 150 calls per task took the entry from
+  0.000 to 0.063 on the shared tasks. Removing the cap and restoring max reasoning took our pipeline to 0.115. The
+  sample, uncapped at max reasoning, scored 0.176. Lean (the sample's flow under our caps) scored 0.095. The caps cost
+  more score than our extra stages did.
+- **At a fixed budget, extra stages take calls from the worker.** On the full run, 12 of 29 tasks spent the whole
+  150-call budget, and 13 skipped the review lenses because the budget was mostly gone. Running out of calls is the
+  largest single cause of lost score.
+- **Checks a model writes for itself measure the wrong thing.** In 9 tasks every held check passed; those averaged
+  0.20 and none scored above 0.37. The checks covered what the model understood; the grader failed what it
+  missed, such as a stricter clause or a register item never filed. Review raised 50 findings and 47 survived the proof gate. Proof shows a defect is real, not that it is
+  the one that matters.
+- **The model can't grade itself.** The blueprint's predicted score averaged 0.58 against an actual 0.14 (mean
+  absolute error 0.44, 24 tasks). Calibration has to come from graded results, not self-assessment.
 
-The idea comes from how an engineering firm works, and from FlowControl, a tool we built for software change review.
-Don't trust one engineer's first draft. Write the scope first, have a checker recompute key numbers, and only send
-back findings you can prove. Each task runs through:
+### 1.1 Failure Breakdown
 
-1. **Classify** (rules, no model call): discipline, deliverable formats and a risk tier that sets the budget.
-2. **Blueprint**: a read-only planner writes a frozen plan with a "done when" list, deliverables, failure modes, the
-   checks that would prove the work, and a **predicted score**.
-3. **Tester**: before any work, a second read-only run writes executable Python checks: invariants, an independent
-   recalculation and format checks. The harness holds the scripts and rewrites them before every run, so the worker
+![Figure 1: failure breakdown](figures/failures.png)
+
+*Figure 1. Left: the 29 dev tasks by outcome and discipline. Right: the main cause of lost score for each task under
+0.8, labelled from our own logs (call counts, check results, lens findings), never from grader files.*
+
+One task passed (landscape sheet revision, 0.83). Of the other 28: out of calls 12, own checks passed but answer
+wrong 10, no checks written 3, review gaps the fix round didn't close 2, unmeasured (judge timeout) 1. In rubric terms, the out-of-calls group is
+stopping early, and the checks-passed group is the wrong code clause or a misread requirement that self-written
+checks can't see. Our logs can't tell unit errors or solver failures apart from these, so we don't claim them.
+
+### 1.2 Ablations
+
+All GLM 5.2, one try per task. Disciplines are scored on the 8 tasks every config shares (2 per discipline), so rows
+compare like with like; Dev (29) is given where a config ran all 29.
+
+| Config | Dev (29) | Shared (8) | Str (2) | Civ (2) | Elec (2) | Mech (2) | $/task |
+|:-|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Baseline: kit plan-verify sample, max reasoning, no caps | — | **0.176** | 0.176 | 0.227 | 0.152 | 0.150 | $6.32 |
+| + blueprint, held checks, lenses, proof gate (no caps; 4 tasks) | — | 0.115 | 0.086 | 0.306 | 0.068 | 0.000 | $6.90 |
+| + high reasoning, 40k context, 60-call cap | — | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | $1.17 |
+| same, 150-call cap, without lenses | — | 0.100 | 0.041 | 0.227 | 0.130 | 0.000 | $2.86 |
+| Lean: sample's flow + hard-rule proofs + our caps (6 tasks) | — | 0.095 | 0.000 | 0.250 | 0.068 | 0.000 | $3.03 |
+| **Submitted: full pipeline, 150-call cap** | **0.160** | 0.063 | 0.000 | 0.218 | 0.034 | 0.000 | $3.26 |
+
+On all 29 tasks the submitted entry scores Str 0.093 (4), Civ 0.235 (9), Elec 0.169 (9), Mech 0.092 (7). The
+shared 8 happen to be harder than average for it.
+
+**Ideas that failed or surprised us.** Prompting the tester for strict checks ("at least as strict as the task's
+rules, full element size") didn't lift the clean-check tasks above 0.37. Removing the lenses didn't hurt (0.100 vs
+0.063 on the same 8 tasks): the stage we expected to help most paid least for its calls. And on *footing settlement
+verification*, five different harnesses all scored exactly 0.306: the same model made the same engineering call each
+time, whatever process surrounded it.
+
+## 2. Architecture & Reasoning (25 pts)
+
+![Figure 2: architecture](figures/architecture.png)
+
+*Figure 2. Per task, inside the 6-hour container (top), and offline between dev runs (bottom).*
+
+The design copies an engineering firm (and FlowControl, our code-review tool): scope first, an independent checker,
+and only provable findings sent back.
+
+**Control loop.**
+1. **Classify** (rules, no model call): discipline, deliverable formats and a risk tier that sets the time shares
+   and fix rounds.
+2. **Blueprint:** a read-only planner writes a frozen plan with a "done when" list, deliverables, failure modes, the
+   checks that would prove the work, and a predicted score.
+3. **Tester:** before any work, a second read-only run writes executable Python checks: format, property and
+   independent-recalculation checks. The harness holds the scripts and rewrites them before every run, so the worker
    can't weaken them.
-4. **Worker**: the only role that can write files.
-5. **Verify**: held checks run (a failure is rerun before it counts), then up to five review lenses read the files.
-6. **Proof gate**: a finding counts only with a command that fails while the defect is present, or a claim a refuter
-   failed to disprove. Only proven gaps go back to the worker for a fix round.
+4. **Worker:** the only role that can write files.
+5. **Verify:** held checks run (a failure is rerun before it counts), then up to five review lenses read the files.
+6. **Proof gate:** a finding counts only with a command that fails while the defect is present, or a claim a refuter
+   failed to disprove. Proven gaps go back to the worker for up to two fix rounds.
 
-Offline, a **run ledger** records each task's tier, prediction, checks, findings, score and cost. **Calibration**
-(Wilson bounds per discipline and tier) and **lessons** (rules from 18 train tasks, kept only if they raise the
-score on the 11 held-out tasks) read the ledger. Both are built and tested. Neither earned a change: the runs never
-built enough track record per group, and no lesson cleared the held-out bar.
+**Tools.** `bash` (120 s per command), `read_file` and `write_file`, plus the task's MCP apps when it has them.
+CAD, IFC, spreadsheets and Word files are handled by Python run through `bash` inside the task container. There
+are no dedicated parsers or solvers: the model writes its own.
 
-Engineering for reliability, because Stage 2 counts crashes against the score:
+**Context and the 6-hour limit.** Once a prompt passes 40k tokens, the older half of long tool results is cut to
+1,000 characters, and any single tool result is capped at 20k. A context-overflow error triggers the same cut and a
+retry. Time is shared out per stage: the planner stops at 10–12% of the clock, and the worker hands over with 25–30%
+left for checks and fixes. Every step gets a "time is up, answer now" call 240 s before its deadline. A 150-call
+budget across all roles caps cost.
 
-- Every stage fails soft: a failed planner, tester or lens is recorded, and the task goes on without it.
-- Leaked gpt-oss tool calls are parsed into real ones.
-- Context is shortened before it overflows.
-- A per-task call budget (150) caps cost.
+**Timeout and cancel recovery.** Rate limits, 5xx errors and dropped connections retry with backoff, capped at the
+step's deadline. Each stage fails soft: a failed planner, tester or lens is recorded and the task goes on without
+it, while a cancel from the evaluator still propagates. Leaked gpt-oss tool calls written as raw text are parsed
+into real calls. Across 51 GLM task runs of our harness no stage failed; the two unmeasured runs were grader
+failures, not the harness.
 
-Across 51 dev task runs of our harness on GLM no stage failed. The two unmeasured runs were grader failures (a judge
-timeout, and a run we stopped), not the harness.
+**Offline**, a run ledger feeds calibration (Wilson bounds per discipline and tier) and lessons (from 18 train tasks,
+kept only if 11 held-out tasks improve). Both are built and tested; neither earned a change.
 
-## 2. Insight and failure analysis
+### Walkthrough: Roof deck design (structural)
 
-![Failure breakdown](figures/failures.png)
+The task: design a steel roof deck, delivering a zoned deck layout, a calculation workbook, a CAD plan, a
+constraint register and a design basis, packaged as one zip.
 
-**Ablations** (Figure 3; GLM 5.2, one try each; on the 8 shared tasks unless noted):
+- **Classify:** structural, high tier (six deliverable formats, including CAD and IFC).
+- **Blueprint:** a thorough scope. The exact zip contents and sheet columns, a design-basis table of every governing
+  load and seismic parameter, the snow-drift cases at each obstruction, one governing scenario per zone, and a
+  diaphragm sheet for each lateral case. Predicted score: 0.42.
+- **Tester:** eight checks: package and headers, zones covering the grid without overlap, design-basis values traced
+  to the documents, drift bands, demand ≤ capacity recomputed independently, diaphragm cases, quantities, DXF layers.
+- **Work:** 132 of 150 calls in 41 minutes. **All eight checks passed on the first try**, so the harness skipped the
+  lenses (budget mostly used) and ran no fix round. It left 5.3 of the 6 hours unused.
+- **Score: 0.186.**
 
-| Run | What changes | Score | Sample, same tasks | Cost / task |
-|---|---|---|---|---|
-| **Sample (A)** | plan, work, verify; max reasoning; no caps | **0.176** | — | $6.32 |
-| Full / no cap | our pipeline before cost controls (4 tasks) | 0.115 | 0.146 | $6.90 |
-| **Full / 150 calls (entry)** | + high reasoning, 40k context, 150-call cap | 0.063 | 0.176 | $2.90 |
-| No lenses | entry without review lenses | 0.100 | 0.176 | $2.86 |
-| Lean | sample's flow + hard-rule proofs + our caps (6 tasks) | 0.095 | 0.172 | $3.03 |
-| Full / 60 calls | entry with a 60-call cap | 0.000 | 0.176 | $1.17 |
+**Compared with a licensed engineer.** On structure the harness worked like a careful engineer: design basis before
+sizing, demand against capacity for every zone, drawings in the firm's CAD conventions. It fell short on judgment. An engineer would ask
+which load combination and which code edition actually govern, whether a drift case was missed, and whether a deck
+gage the checks accept is one the supplier stocks. Our checks confirmed the workbook agreed with itself; the grader
+asked whether the engineering was right. With 5 hours left, nothing asked for a second look once checks passed. The
+skill that separates passes from failures here is reading code tables correctly, not producing well-formed files.
 
-Three findings, each from more than one run:
+## 3. Cross-Model Generalizability (15 pts)
 
-**1. Compute, not structure, sets the score at this level.** Going from 60 to 150 calls takes the entry from 0.000
-to 0.063. Removing the cap and restoring max reasoning brings our pipeline to 0.115. The sample spends about $6 on
-the worker alone and scores 0.176. Lean (the sample's flow under our caps) scores 0.095, about the same as the full
-pipeline under the same caps. So the caps cost more than the stages did.
+| model_api | Baseline (sample) | Yours | Delta | Tokens in / out / cached per task | $/task |
+|:-|:-:|:-:|:-:|:-:|:-:|
+| google-cloud/glm-5.2 | 0.176 (8) | 0.063 (8); 0.160 (29) | −0.113 on 8 | 8.4M / 251k / 7.6M | $3.26 |
+| google-cloud/gpt-oss-120b | not run | 0.016 (8); 0.018 (29) | — | 3.8M / 198k / 1.0M | $0.41 |
 
-**2. At a fixed budget, extra stages take calls from the worker.** On the full 29-task run, 12 of 29 tasks spent
-the whole 150-call budget, and 13 skipped the lenses because the budget was mostly used. Running out of calls is the
-largest single cause of lost score (Figure 2, right). Removing the lenses didn't hurt (0.100 vs 0.063 on the same 8 tasks). The planner
-and tester still took their share.
+The entry ran unchanged on both families (GLM from Zhipu, gpt-oss from OpenAI). We skipped the gpt-oss baseline to
+save credit. gpt-oss is about 8 times cheaper and scores close to zero.
 
-**3. Checks a model writes for itself measure the wrong thing.** In 9 tasks all held checks passed on the first try.
-Those tasks averaged 0.20, and none scored above 0.37. The checks covered what the model understood: file exists,
-sections in order, a recomputed number. The grader failed what it missed: a stricter clause, a full-size clearance,
-a register item never filed. Review raised 50 findings and 47 survived the proof gate. Proof shows a defect is
-real, not that it is the one that matters.
+**What helped both:** the reliability layer. gpt-oss sometimes writes tool calls as raw `<|channel|>` text. With
+those parsed into real calls it finished all 29 tasks; in two a stage failed and the task carried on without it.
+Soft-failing stages, retries and context cuts worked the same on both.
 
-**The blueprint's predictions were badly overconfident:** predicted 0.58, actual 0.14 (mean absolute error 0.44
-over 24 tasks). The model can't judge its own work on these tasks. This is why calibration has to come from a
-ledger of graded results, not from self-assessment.
+**What helped neither:** the score layer. No stage turned a weaker model into one that can do the engineering.
+Process transfers across models; capability doesn't.
 
-**Ideas that failed, with numbers:**
-- Strict check prompts ("at least as strict as the task's rules, full element size") didn't lift the clean-check
-  tasks above 0.37.
-- The lean variant with in-worker hard-rule proofs scored 0.095 against the sample's 0.172 on 6 tasks.
-- Cutting to 60 calls scored zero on all 8 tasks.
+## 4. Efficiency & Scaling (20 pts)
 
-## 3. Engineering reasoning: one task, start to finish
+![Figure 3: score vs cost](figures/score_vs_cost.png)
 
-*Footing settlement verification* (civil): write a geotechnical verification memo deciding whether a spread
-footing's long-term settlement over clay meets the register item's limits.
+*Figure 3. Score against model cost per task on the 8 shared tasks: one dot per task, one circle per config.*
 
-- **Classify:** civil, medium tier (56 project files, 264 MCP tools for the project's apps).
-- **Blueprint:** a solid scope. The memo template's five sections, a findings section with the settlement working,
-  and a disposition stating who must act.
-- **Tester:** six checks: valid .docx, header and cc fields, five sections in order, an independent settlement
-  recalculation, a property that a value quoted from a drawing must not be recomputed, and a conclusion naming the
-  responsible engineer.
-- **Work and fix:** after the first pass two checks failed; the proof gate confirmed both; one fix round made all six
-  pass. Calls used: 138 of 150, with 5.6 hours of the 6 left.
-- **Score: 0.306.** The sample, the uncapped pipeline, the entry, the no-lens run and the lean run all scored
-  **exactly 0.306** on this task.
+**Scaling with calls and reasoning.** On the shared tasks, score rises with spend, and we found no plateau: $1.17
+(60 calls) gives 0.000, about $3 (150 calls, high reasoning) gives 0.06–0.10, and about $6.30 (no cap, max
+reasoning) gives 0.176. Output tokens agree: the sample spends 401k per task, our entry 251k.
 
-A licensed engineer would do what the harness did on structure: read the brief, use the firm's memo form, recompute
-the settlement rather than trust the consultant. The difference is in judgment that no stage supplied: which code
-clause governs the limit, whether the settlement model's inputs match the boring logs, and what the reviewer is
-entitled to conclude. Five different harnesses produced the same score because the same model made the same
-engineering call each time. Our checks verified the memo was well formed and internally consistent. The score
-depended on whether the engineering conclusion was right. Process can catch a missing section; it can't supply a
-judgment the model doesn't have.
+**The 6-hour limit** was rarely the binding constraint for GLM. The entry averaged 81 minutes per task; one task
+used nearly all 6 hours, and the next longest about 3. The call cap, not the clock, ended most runs. That is a cost
+choice: uncapped runs cost about $7 per task on GLM.
 
-## 4. Cross-model generalizability
+**For Stage 2's frontier** our entry sits at the cheap end, 0.160 at $3.26. The headroom is more calls and
+reasoning for the worker, not more roles. Next: lift the cap, restore max reasoning, keep the reliability layer, and
+build checks from the task's own "must" and "shall" statements.
 
-| Model | Harness | Tasks | Score | Cost / task | Output tokens / task |
-|---|---|---|---|---|---|
-| GLM 5.2 | Sample (A) | 8 | 0.176 | $6.32 | 401k |
-| GLM 5.2 | Entry | 29 | 0.160 | $3.26 | 251k |
-| gpt-oss 120B | Entry | 29 | 0.018 | $0.41 | 198k |
+## 5. Reproducibility (15 pts)
 
-The entry ran unchanged on both models. gpt-oss is about 8 times cheaper per task and scores close to zero. On the 8
-shared tasks it reached 0.016 against GLM's 0.063 with the same harness. The reliability layer did generalize:
-gpt-oss sometimes writes its tool calls as raw `<|channel|>` text. We parse those into real calls. With that in
-place it finished all 29 tasks; in two of them a stage failed, and the task carried on without it. The score layer didn't: no stage turns a weaker model into one that
-can do the engineering. Process transfers across models; capability doesn't.
-
-## 5. Efficiency and scaling
-
-![Score vs cost](figures/score_vs_cost.png)
-
-On the shared tasks, score rises with spend and we haven't found the plateau: $1.17 gives 0.000, about $3 gives
-0.06–0.10, about $6.30 gives 0.176. The steepest gain is from 60 to 150 calls. The best result per dollar is the
-sample at max reasoning, at about twice our entry's cost. For Stage 2's score-cost frontier our entry sits at the
-cheap end: 0.160 on all 29 tasks at $3.26. The headroom is in giving the worker more calls and reasoning, not more
-roles.
-
-**What we would do next.** Restore max reasoning and lift the call cap, so the worker has the sample's budget. Keep
-the reliability layer. Replace self-written checks with a check list taken straight from the task's own "must" and
-"shall" statements. Bring back stages only where the ledger shows they pay for their calls.
-
-## Setup and fair play
-
-- **Model and judge.** All dev scores use `google-cloud/glm-5.2` through `kit/model_proxy` on Vertex AI, with
-  **GLM 5.2 as the LLM judge** (`JUDGE_MODEL=glm-5.2`), not Claude Opus 5.5. Our trial project couldn't call Claude
-  or Gemini. Organizers re-score `artifacts/` with the official judge, so absolute numbers will move; comparisons
-  between runs use the same judge. Each run is one try per task, so differences under about 0.05 are within noise.
-- **Fair play.** No task names, answers or values in code, prompts or lessons (a guard rejects lessons that name a
-  task or carry a specific value). The harness never reads grading scripts, reference files or `artifacts/`. Failure
-  causes were labelled from our own logs: call counts, check results and lens findings.
-- **Reproduce.** From the PLE kit: `uv run python eval/run.py ../project-engineer`. Ledger, figures, calibration and
-  lessons tools are in `experiments/`; `experiments/ledger.jsonl` holds every row behind these tables.
+- **`kit artifacts`** passes on this SHA: 23 of 29 tasks usable. 5 are empty because the harness wrote no
+  deliverable, so they score 0. 1 is missing: fire-test-validation-memo, whose judge timed out on all three
+  gradings, so it was never exported and counts 0. The one warning names files changed after the run: docs,
+  figures, ledger and tests only, no harness code.
+- **`kit check`** was not rerun on the final SHA. Its smoke stages call the model, and our Vertex trial credit was
+  used up by then. The harness code is the code that produced `artifacts/` (commit 24ecd66).
+- **Judge.** Dev scores use **GLM 5.2 as the LLM judge** (`JUDGE_MODEL=glm-5.2`), not a frontier model, because our
+  trial project couldn't call Claude or Gemini. Absolute numbers will move under the official judge. One try per
+  task, so differences under about 0.05 are noise.
+- **Fair play.** No task names, answers or values in code, prompts or lessons; the harness never reads grading
+  scripts, reference files or `artifacts/`.
+- **Reproduce.** From the PLE kit: `uv run python eval/run.py ../project-engineer`. `experiments/ledger.jsonl`
+  holds every row behind these tables; `experiments/figures.py` redraws the figures, and `experiments/failures.json`
+  holds the failure labels.
