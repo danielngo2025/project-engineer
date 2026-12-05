@@ -11,7 +11,7 @@
   "wind-diaphragm-shear": "ran out of calls (150 cap)",
   "backfeed-energization-reply": "ran out of calls (150 cap)",
   "lv-cable-sizing": "ran out of calls (150 cap)",
-  "fire-test-validation-memo": "own checks passed, answer wrong",
+  "fire-test-validation-memo": "unmeasured (judge timed out)",
   "solar-supplemental-review": "own checks passed, answer wrong",
   "les-mesh-resolution": "own checks passed, answer wrong",
   "cooling-water-flush-plan": "own checks passed, answer wrong",
@@ -25,5 +25,6 @@
   "engineers-estimate-check": "no checks written",
   "shoring-design-verification": "no checks written",
   "solar-witness-test-package": "no checks written",
-  "data-center-site-model": "review found gaps, fix failed"
+  "data-center-site-model": "review found gaps, fix failed",
+  "seismic-diaphragm-shear": "review found gaps, fix failed"
 }

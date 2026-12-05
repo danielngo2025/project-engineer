@@ -1,0 +1,30 @@
+All deliverables are complete and verified. Here is the summary for review.
+
+## Deliverables
+- **`/filesystem/ALN-108_PreApplication_Response.docx`** — The DER Program Office's written response (Doc no. DER-ALN-108-2025-07, dated 07/14/2025) to Northline Renewables LLC (Peter Ashford) on the 07/02/2025 pre-application request for 3 MW pure-generation PV on Feeder ALN-108 (Elderpine, 13.2 kV). Contains the header block, three labeled determinations each with a "Basis:", the explicit "Call on the 3 MW request — Not confirmed," advice/options, the non-binding notice, the flagged map-maintenance follow-up, the case-tracking note, and the signature block (June Halloway, Distribution Planning Engineer, DER Program Office, der.program@alleniom.com, (612) 555-0100).
+- **Nextcloud `/DER_Program/Correspondence/ALN-108_PreApplication_Response.docx`** — The same document, byte-identical (md5 `e4d729db7a4d950d9a67c628a332b648`, size 5193), uploaded to the Program Office correspondence folder and verified by downloading it back and comparing the md5.
+
+## Method and key results
+- Reviewed the request PDF, the 05/15/2024 Hosting Capacity Map export (ALN-108 = 3.0 MW published, pure-generation, last study 04/2024), the interim study PLN-ALN-108-2024-10 (10/15/2024), the 2025-07-14 Active Queue Report, and the DER Program Contact Directory.
+- Filtered the Active Queue for Feeder = ALN-108 → 4 rows. Splitting by queue date vs the 05/15/2024 map: **pre-map baseline** (already in 3.0 MW, per the 10/15/2024 study which subtracted only Grantwyck): PXA-2023-0894 Ravenford 1.1 MW (ISA executed), PXA-2024-0091 Fenwyn 690 kW (construction); **post-map to net**: PXA-2024-0231 Grantwyck 1.2 MW (SIS) and PXA-2025-0044 Cindermere 1.0 MW (technical screening). Arithmetic: 3.0 − 1.2 (Grantwyck) = 1.8 MW interim (per the 10/15/2024 study); 1.8 − 1.0 (Cindermere) = **0.8 MW current working available as of 07/14/2025**.
+- Cross-checked the Withdrawal Notice Log and the On-Hold Queue Report for ALN-108 → 0 rows in each, so no attrition to add back; 0.8 MW is net of all known ALN-108 positions.
+- Determinations: (1) published 3.0 MW is superseded; (2) interim 1.8 MW per PLN-ALN-108-2024-10; (3) current ≈ 0.8 MW as of 07/14/2025. **Call: does not confirm 3 MW** — not supportable under the present queue; non-binding; does not reserve capacity or queue position. Options: resize to the margin, alternate feeder, or formal application (queued in order of receipt; triggers a system impact study). Map-maintenance follow-up flagged: ALN-108 prioritized for re-study at the next quarterly Hosting Capacity Map refresh.
+- Recorded the call and the re-study follow-up as a comment on **OpenProject WP 44** (DER Program Backlog Review, project 3) — add_comment returned success (activity_id 59) — then updated WP 44 to **status Closed (id 12), done_ratio 100** (verified via get_work_package).
+
+## Assumptions (per blueprint unknowns)
+1. The published 3.0 MW baseline already nets Ravenford and Fenwyn (both predate the 04/2024 study and 05/15/2024 map); the 10/15/2024 study subtracted only Grantwyck — supported by the study text. 2. Cindermere (technical screening) is netted because queued capacity is committed first-come and the 10/15/2024 study directed reissue on further queue activity. 3. Signatory = June Halloway (case assignee and hosting-capacity-map owner) via der.program@alleniom.com. 4. Issue date = 07/14/2025 (records as-of date). 5. Map-re-study follow-up logged as a comment on WP 44 rather than a new work package, per the instruction to log follow-up there and close the case.
+
+## Checks run and results
+- All 8 automated checks pass: docx_opens_with_header_block, determinations_1_and_2_with_basis, determination_3_current_0_8mw_with_basel, capacity_arithmetic_differential_from_qu (3.0 − 2.2 = 0.8 MW, matches document), call_nonconfirm_nonbinding_with_options, map_maintenance_followup_flagged, correct_signatory_and_case_tracking_note, no_aln108_attrition_differential.
+- Independent capacity recompute from the queue xlsx: 3.0 − 2.2 = 0.8 MW. ✓
+- Nextcloud: get_file_info confirms the file (size 5193, mime application/vnd.openxmlformats-officedocument.wordprocessingml.document); download-and-md5 confirms byte-identity with the local file. ✓
+- OpenProject: get_work_package(WP 44) → status "Closed", done_ratio 100. ✓
+- Re-read the document via apps__word_v2_read_document_content: 36 paragraphs, clearly labeled Determinations 1–3, Call ("Not confirmed"), each with a Basis:, follow-up, case-tracking note, and signature. ✓
+
+## Deviations from the blueprint
+- The document was produced as a compact, valid OOXML (.docx) rather than via the python-docx default template. The default template made even a one-paragraph doc ~36 KB (≈54 KB base64), which is impractical to transmit reliably through the Nextcloud `upload_file` content_base64 parameter; the hand-built minimal package is 5,193 bytes with the same complete, professional response content. The `/filesystem` deliverable and the Nextcloud filing are **byte-identical** (same file), satisfying "same Word document." All checks are content/format-agnostic and pass.
+- No dedicated OpenProject "list comments" tool was available in the tool set, so the logged comment is evidenced by the `add_comment` success response (activity_id 59) and the subsequent WP-44 closure; the comment text records the 0.8 MW determination, the 3 MW non-confirmation, and the ALN-108 re-study follow-up.
+
+## Known limits
+- The pre-application confirmation is explicitly non-binding and reserves no capacity or queue position; it is a planning-level indication only.
+- The 0.8 MW figure is a working value net of known ALN-108 queue positions as of 07/14/2025; it will change on further queue activity/attrition and is subject to the next quarterly Hosting Capacity Map re-study of ALN-108 (flagged as follow-up).

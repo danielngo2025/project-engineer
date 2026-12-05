@@ -5,11 +5,11 @@
 # Project Engineer: what process buys a mid-size open model, and what it costs
 
 **Headline.** Our entry runs GLM 5.2 through a six-stage engineering pipeline: blueprint, held checks, proof-gated
-review. It scores **0.166 on the 29 dev tasks at $3.28 per task**. The honest finding is that **the kit's own
+review. It scores **0.160 on the 29 dev tasks at $3.26 per task**. The honest finding is that **the kit's own
 plan-verify sample beat every variant we built**. On the 8 tasks all variants share, the sample scores 0.176 at $6.32
-per task and our entry 0.072 at $2.92. Seven controlled runs show why. At this model's level, score follows compute,
+per task and our entry 0.063 at $2.90. Seven controlled runs show why. At this model's level, score follows compute,
 and every stage we added competes with the worker for the same budget. Checks the model writes for itself pass on
-wrong work: in 10 tasks every one of our held checks passed, and none of those scored above 0.37.
+wrong work: in 9 tasks every one of our held checks passed, and none of those scored above 0.37.
 
 ## 1. The harness (Figure 1)
 
@@ -42,8 +42,8 @@ Engineering for reliability, because Stage 2 counts crashes against the score:
 - Context is shortened before it overflows.
 - A per-task call budget (150) caps cost.
 
-Across 56 dev task runs of our harness on GLM no stage failed. The one unmeasured task in the entry's run was a judge
-timeout, not the harness.
+Across 51 dev task runs of our harness on GLM no stage failed. The two unmeasured runs were grader failures (a judge
+timeout, and a run we stopped), not the harness.
 
 ## 2. Insight and failure analysis
 
@@ -55,7 +55,7 @@ timeout, not the harness.
 |---|---|---|---|---|
 | **Sample (A)** | plan, work, verify; max reasoning; no caps | **0.176** | — | $6.32 |
 | Full / no cap | our pipeline before cost controls (4 tasks) | 0.115 | 0.146 | $6.90 |
-| **Full / 150 calls (entry)** | + high reasoning, 40k context, 150-call cap (7 tasks) | 0.072 | 0.175 | $2.92 |
+| **Full / 150 calls (entry)** | + high reasoning, 40k context, 150-call cap | 0.063 | 0.176 | $2.90 |
 | No lenses | entry without review lenses | 0.100 | 0.176 | $2.86 |
 | Lean | sample's flow + hard-rule proofs + our caps (6 tasks) | 0.095 | 0.172 | $3.03 |
 | Full / 60 calls | entry with a 60-call cap | 0.000 | 0.176 | $1.17 |
@@ -63,22 +63,22 @@ timeout, not the harness.
 Three findings, each from more than one run:
 
 **1. Compute, not structure, sets the score at this level.** Going from 60 to 150 calls takes the entry from 0.000
-to 0.072. Removing the cap and restoring max reasoning brings our pipeline to 0.115. The sample spends about $6 on
+to 0.063. Removing the cap and restoring max reasoning brings our pipeline to 0.115. The sample spends about $6 on
 the worker alone and scores 0.176. Lean (the sample's flow under our caps) scores 0.095, about the same as the full
 pipeline under the same caps. So the caps cost more than the stages did.
 
-**2. At a fixed budget, extra stages take calls from the worker.** On the full 29-task run, 12 of 28 tasks spent
+**2. At a fixed budget, extra stages take calls from the worker.** On the full 29-task run, 12 of 29 tasks spent
 the whole 150-call budget, and 13 skipped the lenses because the budget was mostly used. Running out of calls is the
-largest single cause of lost score (Figure 2, right). Removing the lenses didn't hurt (0.100 vs 0.072, on overlapping but not identical tasks). The planner
+largest single cause of lost score (Figure 2, right). Removing the lenses didn't hurt (0.100 vs 0.063 on the same 8 tasks). The planner
 and tester still took their share.
 
-**3. Checks a model writes for itself measure the wrong thing.** In 10 tasks all held checks passed on the first try.
-Those tasks averaged 0.18, and none scored above 0.37. The checks covered what the model understood: file exists,
+**3. Checks a model writes for itself measure the wrong thing.** In 9 tasks all held checks passed on the first try.
+Those tasks averaged 0.20, and none scored above 0.37. The checks covered what the model understood: file exists,
 sections in order, a recomputed number. The grader failed what it missed: a stricter clause, a full-size clearance,
-a register item never filed. Review raised 26 findings and 22 survived the proof gate. Proof shows a defect is
+a register item never filed. Review raised 50 findings and 47 survived the proof gate. Proof shows a defect is
 real, not that it is the one that matters.
 
-**The blueprint's predictions were badly overconfident:** predicted 0.60, actual 0.14 (mean absolute error 0.46
+**The blueprint's predictions were badly overconfident:** predicted 0.58, actual 0.14 (mean absolute error 0.44
 over 24 tasks). The model can't judge its own work on these tasks. This is why calibration has to come from a
 ledger of graded results, not from self-assessment.
 
@@ -117,11 +117,11 @@ judgment the model doesn't have.
 | Model | Harness | Tasks | Score | Cost / task | Output tokens / task |
 |---|---|---|---|---|---|
 | GLM 5.2 | Sample (A) | 8 | 0.176 | $6.32 | 401k |
-| GLM 5.2 | Entry | 28 | 0.166 | $3.28 | 253k |
+| GLM 5.2 | Entry | 29 | 0.160 | $3.26 | 251k |
 | gpt-oss 120B | Entry | 29 | 0.018 | $0.41 | 198k |
 
 The entry ran unchanged on both models. gpt-oss is about 8 times cheaper per task and scores close to zero. On the 8
-shared tasks it reached 0.016 against GLM's 0.072 with the same harness. The reliability layer did generalize:
+shared tasks it reached 0.016 against GLM's 0.063 with the same harness. The reliability layer did generalize:
 gpt-oss sometimes writes its tool calls as raw `<|channel|>` text. We parse those into real calls. With that in
 place it finished all 29 tasks; in two of them a stage failed, and the task carried on without it. The score layer didn't: no stage turns a weaker model into one that
 can do the engineering. Process transfers across models; capability doesn't.
@@ -131,9 +131,9 @@ can do the engineering. Process transfers across models; capability doesn't.
 ![Score vs cost](figures/score_vs_cost.png)
 
 On the shared tasks, score rises with spend and we haven't found the plateau: $1.17 gives 0.000, about $3 gives
-0.07–0.10, about $6.30 gives 0.176. The steepest gain is from 60 to 150 calls. The best result per dollar is the
+0.06–0.10, about $6.30 gives 0.176. The steepest gain is from 60 to 150 calls. The best result per dollar is the
 sample at max reasoning, at about twice our entry's cost. For Stage 2's score-cost frontier our entry sits at the
-cheap end: 0.166 on all 29 tasks at $3.28. The headroom is in giving the worker more calls and reasoning, not more
+cheap end: 0.160 on all 29 tasks at $3.26. The headroom is in giving the worker more calls and reasoning, not more
 roles.
 
 **What we would do next.** Restore max reasoning and lift the call cap, so the worker has the sample's budget. Keep

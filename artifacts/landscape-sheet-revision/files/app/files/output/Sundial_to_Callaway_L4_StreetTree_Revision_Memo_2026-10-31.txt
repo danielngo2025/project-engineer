@@ -1,0 +1,227 @@
+SUNDIAL ENGINEERING & SURVEY
+4720 South Rainbow Boulevard, Suite 210, Las Vegas, NV 89103
+(702) 555-0142  ·  NV COA #C-3874
+
+MEMORANDUM
+
+TO:      Garrett Nokes, Vice President — Land Development, Callaway Land Partners
+FROM:    Max Braddock, Project Manager — Sundial Engineering & Survey
+DATE:    October 31, 2026
+RE:      Phase 3 landscape resubmittal — CC-PW comment L-4 (street frontage trees):
+         can we commit to the 11/30/2026 resubmittal, and what has to happen first
+PROJECT: Desert Sage Ranch, Phase 3 — Job No. 2201-03
+         IP-26-100288  ·  FM-26-100290  ·  TM-22-500041
+CC:      Lee Chastain (Callaway); Bea Cortland, PLA (Ocotillo); Priya Sarwal (Sundial)
+
+------------------------------------------------------------------------
+
+1.  BOTTOM LINE
+
+Yes — we can commit to 11/30/2026 on the L-4 street tree revision, but only
+conditionally. The revision itself is achievable in the window (Ocotillo is on
+the 10/30 plan to deliver revised L-1–L-4 the week of 11/04; the tracker's
+internal completion target is 11/22). What is being asked for, however, is a
+substantive re-planting of the entire streetscape — not the clerical redline it
+has been described as — and the 11/30 date turns on one agency confirmation
+that is due 11/10 and is outside our control. If that confirmation goes the
+wrong way, 11/30 and the 12/18 recordation target both come off the table.
+
+The rest of this memo lays out what L-4 actually requires, why it is not a
+clerical item, the gating items in date order, the parallel blockers on the
+package, and what I need from Callaway to commit.
+
+2.  WHAT L-4 ACTUALLY REQUIRES (FROM THE RECORD)
+
+  ·  CC-PW comment L-4 (first-round letter, Dale Yeoman, PE, dated 10/09/2026):
+     "Street frontage planting shall meet the Title 30 ch. 30.64 standard of
+     one (1) tree per twenty (20) linear feet of street frontage. Based on
+     4,160 linear feet of frontage, 208 trees are required; 58 trees are
+     shown. Provide revised planting plan and a revised annual irrigation
+     demand with the resubmittal."
+     The street frontage tree standard is a condition of approval (TM Condition 25:
+     landscape and irrigation plans shall comply with Title 30 ch. 30.64,
+     "including the street frontage tree standard"), so L-4 compliance is
+     mandatory, not discretionary.
+
+  ·  Current sheets (DSR_Ph3_Landscape_L1-L4, issued 08/21/2026): the L-2
+     streetscape plan and the L-1 plant schedule show 58 street trees
+     (Desert Willow 18, Palo Verde 22, Mesquite 18 = 58). Note that General
+     Note 7 on L-1 already states the one-tree-per-20-lf standard — the
+     schedule simply does not meet it. The delta is +150 trees (about 3.6×).
+
+  ·  The revision is coupled to two other L-comments and therefore lands on
+     three sheets at once:
+        - L-4:  revised planting plan on L-2 (208 trees, or a documented
+                exception per the canopy guidance — see below).
+        - L-6:  reconcile the L-1 plant schedule to the count plotted on
+                L-2/L-3. Fixing L-4 properly closes L-6 in the same pass.
+        - L-1:  the revised L-1 through L-4 must be sealed by the landscape
+                architect of record (Bea Cortland, PLA); current sheets carry
+                an unsigned seal block.
+
+  ·  Revised irrigation demand (required by the comment and by TM Condition 28
+     ("The worksheet shall be updated to reflect any revision to the planting
+     palette prior to landscape approval")):
+        - Tree count:        74 (58 street + 6 entry + 10 park)  →  224
+        - Tree hydrozone:    0.45 ac-ft/yr  →  1.37 ac-ft/yr
+        - TOTAL annual landscape demand:   3.28  →  4.20 ac-ft/yr
+          (+0.92 ac-ft/yr, +28%)
+     Both the Irrigation Demand Worksheet and the Water Budget must be
+     updated to this revised total.
+
+3.  WHY THIS IS NOT A CLERICAL REDLINE
+
+  ·  +150 trees is a re-planting of the entire streetscape, not a mark-up. The
+     added trees must clear several constraints before they can be plotted:
+        - the dry-utility joint-trench corridor and its recorded easement
+          along the north boundary (CC-PW U-1/U-5; L-1 General Note 12 — no
+          planting in utility easements);
+        - the storm-drain alignment;
+        - the ten-foot no-turf/planting setback from face of curb (CC-PW L-5);
+        - sight-distance triangles and fire-apparatus clearances.
+     Under our own coordination rule (10/09 email), Bea does not close a
+     landscape response without a back-check from the discipline that owns
+     the affected sheet. That back-check is real work, not a redline.
+
+  ·  The County Shade and Canopy Guidance (CP-PW-GM-2025-04) ties the
+     1-tree/20-lf figure to a 30% canopy-coverage target at 15-year canopy and
+     allows documented exceptions (overhead-utility conflict, sight-distance
+     triangles, narrow/irregular frontage, higher-canopy substitution). The
+     deliverable is therefore a revised planting plan plus a
+     canopy/irrigation exhibit, not a quantity callout.
+
+  ·  CC-PW states plainly that "comments carried forward from this letter
+     that are not addressed at resubmittal will be repeated in the second-round
+     comment matrix," and that second-round review "is generally completed
+     within twenty (20) business days of receipt of a complete resubmittal."
+     Twenty business days from an 11/30 resubmittal lands on 12/28 — AFTER
+     the 12/18 recordation target. The schedule has no slack for a repeat L-4.
+     Doing it once, completely, is what protects 12/18; treating it as a
+     clerical pass is the fastest way to a second-round repeat and a missed
+     date.
+
+4.  THE ONE GATING ITEM THAT DECIDES THE DATE (CRITICAL PATH)
+
+  ·  TM-22-500041 Condition 14:  "Any significant change to approved plans,
+     including but not limited to landscape and streetscape treatments in
+     common areas, shall be subject to design review as a public hearing
+     before the applicable Town Advisory Board and Planning Commission prior
+     to staff-level action."  CC-PW Advisory A-3 repeats the same caution and
+     directs us to coordinate with Comprehensive Planning ahead of the
+     resubmittal.
+
+  ·  The question is whether the L-4 streetscape revision is a "significant
+     change" requiring a TAB/Planning-Commission hearing before Yeoman can
+     take staff-level action. If it is, the date is gone: the next Enterprise
+     TAB is 11/18/2026, whose 21-day application cutoff (10/28/2026) has
+     already passed; the following TAB is 12/16/2026 — after the 12/18
+     recordation target. A "significant change" finding therefore takes
+     11/30 and 12/18 off the table.
+
+  ·  Our basis for "NOT a significant change":  the approved Phase 1/2
+     streetscape already meets the one-tree-per-20-lf standard
+     (DSR_Ph1-2_Landscape, approved 2022 — General Note: "Street tree spacing
+     shall meet the Clark County canopy standard of one tree per twenty linear
+     feet of street frontage"; Section A: "Street trees at 20 feet on center
+     along each frontage"), and the Phase 3 streetscape palette is carried
+     forward from that approved set (per our 08/21 transmittal/clearance log).
+     L-4 brings Phase 3 into compliance with the same standard and palette the
+     Board already saw — correcting a quantity deficiency, not changing the
+     approved character. That is the read we need Comprehensive Planning to
+     confirm in writing.
+
+  ·  This is tracked as Outstanding Item #9 (target 11/10/2026, owned by me).
+     I need to confirm with Odette Marchetti (Comprehensive Planning) that the
+     L-4 streetscape revision — and the landscape resubmittal generally — does
+     not trigger a TAB/PC hearing. Two cautions:
+        - Counsel's 10/20 memo (Adrienne Vogel, Vogel & Marsh LLP) addresses the
+          nonfunctional-turf prohibition, i.e. L-2. It does not address the L-4
+          street-tree count and does not dispose of the A-3 / Condition 14
+          question for L-4. The 11/10 confirmation must cover L-4 explicitly.
+        - The 10/28 cutoff for the 11/18 TAB has already passed as of today
+          (10/31). There is no TAB slot available before 12/16; so the only
+          outcome that preserves 11/30 is a written "no TAB required"
+          confirmation from Comprehensive Planning.
+
+5.  THE REMAINING GATING ITEMS (EXECUTION WITHIN THE WINDOW)
+
+  a.  Cross-discipline back-check of the +150 trees — Bea with Priya (streets)
+      and me (utilities): joint-trench/easement (U-1/U-5), storm drain, 10-ft
+      curb setback (L-5), sight-distance/fire. Close ~11/13.
+
+  b.  Revised irrigation demand + water budget (3.28 → 4.20 ac-ft/yr) and
+      confirmation that the LVVWD will-serve (LVVWD-WS-2026-3341, valid to
+      07/22/2028) covers the revised demand (CC-PW U-2 / A-4). The letter was
+      issued for the common-area demand "indicated in the developer's
+      submittal," so we re-confirm the higher figure against it. Close ~11/13.
+
+  c.  Sealed revised L-1–L-4 + revised irrigation demand worksheet + water
+      budget from Bea to Sundial by ~11/13 (the 11/22 internal target leaves a
+      week for QC, principal review, and transmittal assembly before 11/30).
+
+  d.  Comment-response matrix entries for L-4 and L-6 referencing the revised
+      sheets, the canopy exhibit, and the revised demand.
+
+6.  PARALLEL BLOCKERS ON THE 11/30 PACKAGE (NOT L-4, BUT THEY GATE THE DATE)
+
+  These are not L-4, but they gate the resubmittal as a whole and therefore
+  gate the date:
+
+  ·  CCWRD sewer-capacity confirmation (dated 09/30/2025) EXPIRED 09/30/2026 and
+     must be renewed (U-2; Outstanding #2, target 11/06). On me.
+
+  ·  Map presentation deadline under NRS 278.360 with Comprehensive Planning
+     (M-1; Outstanding #1, target 11/06). On me. Title's read (Neil Petrosyan,
+     Silver Butte, order SBT-2026-04188, 10/26) is that the TM runway runs to
+     03/14/2028 (four-year base clock plus the two-year extension), so a
+     controlled slip is not an entitlement risk — but it is a 12/18 recordation
+     risk.
+
+  ·  Parcel A park-amenity direction (Outstanding #3, target 11/07) and the
+     revised compliance-note coordination with counsel (Outstanding #4, target
+     11/13) drive L-2/L-3. They are separate from L-4 but part of the same
+     landscape resubmittal; they need Callaway's amenity decision and do not
+     block L-4, but they block the complete L-package.
+
+7.  WHAT I NEED FROM CALLAWAY TO COMMIT TO 11/30
+
+  1.  Confirm the go-ahead to proceed with L-4 as a full revision — 208 trees
+      (or a documented exception per the canopy guidance), revised planting
+      plan on L-2, updated plant schedule on L-1 (closing L-6), revised
+      irrigation demand worksheet and water budget, sealed L-1–L-4 — and not as
+      a clerical redline.
+
+  2.  Authorize me to take the L-4 streetscape revision to Odette Marchetti
+      (Comprehensive Planning) this week for the written "not a significant
+      change / no TAB" confirmation by 11/10 (Outstanding #9). This is the one
+      item that decides 11/30.
+
+  3.  Confirm LVVWD will-serve coverage of the revised irrigation demand, or
+      authorize a re-up request now (U-2).
+
+  4.  Provide the Parcel A amenity direction by 11/07 so L-2/L-3 do not hold
+      the landscape package.
+
+8.  RECOMMENDATION
+
+Proceed to 11/30 on L-4 on the plan above, with the 11/10 Comprehensive
+Planning confirmation held as the gate. If it confirms "no TAB required," we
+commit to 11/30 and protect the 12/18 recordation. If it does not confirm by
+11/10, I will advise immediately and we re-baseline — but with the TM runway
+to 03/14/2028 per title, a short, controlled slip protects the work without
+endangering the entitlement.
+
+------------------------------------------------------------------------
+Prepared for signature:  Max Braddock, Project Manager
+                       Sundial Engineering & Survey
+                       mbraddock@sundialensv.com  ·  (702) 555-0144
+
+Sources:  CC-PW first-round comment letter, 10/09/2026 (Yeoman);
+          DSR_Ph3_Resubmittal_Tracker.xlsx (as of 10/31/2026);
+          DSR_Ph3_Landscape_L1-L4.pdf (08/21/2026 issue);
+          DSR_Ph1-2_Landscape_APPROVED_2022.pdf;
+          TM-22-500041_Conditions_of_Approval_03142022.pdf (Condition 14);
+          CC_Shade_Canopy_Guidance.pdf (CP-PW-GM-2025-04);
+          DSR_Ph3_Irrigation_Demand_Worksheet.xlsx / DSR_Ph3_Water_Budget.xlsx;
+          LVVWD will-serve LVVWD-WS-2026-3341 (07/22/2026);
+          Title officer (Silver Butte, SBT-2026-04188), 10/26/2026.

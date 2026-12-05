@@ -1,0 +1,1 @@
+Let me read the full IFC contract and example to understand all the serialization requirements.
