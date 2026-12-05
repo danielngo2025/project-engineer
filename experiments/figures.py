@@ -12,6 +12,7 @@ import json
 import pathlib
 import statistics
 import sys
+import textwrap
 
 import matplotlib
 
@@ -134,13 +135,14 @@ def failures(rows, label, path):
   plt.close(fig)
 
 
-def cover(path, headline):
+def cover(path, headline, subtitle=""):
+  """The writeup's card: its title (name + headline) and subtitle."""
   fig = plt.figure(figsize=(12, 6.3))
   fig.patch.set_facecolor("#0d47a1")
-  fig.text(0.06, 0.66, "Project Engineer", fontsize=46, color="white", weight="bold")
-  fig.text(0.06, 0.52, "An agent harness that plans, tests and reviews like an engineering firm", fontsize=19,
-           color="#bbdefb")
-  fig.text(0.06, 0.30, headline, fontsize=16, color="white")
+  fig.text(0.06, 0.70, "Project Engineer", fontsize=46, color="white", weight="bold")
+  fig.text(0.06, 0.56, headline, fontsize=26, color="white")
+  fig.text(0.06, 0.40, "\n".join(textwrap.wrap(subtitle, 70)), fontsize=17, color="#bbdefb", va="top",
+           linespacing=1.5)
   fig.text(0.06, 0.10, "PLE: Physical-Engineering's Last Exam", fontsize=13, color="#90caf9")
   fig.savefig(path, dpi=100)
   plt.close(fig)
@@ -153,6 +155,7 @@ def main():
   ap.add_argument("--shared", help="plot score vs cost only on the tasks this label ran")
   ap.add_argument("--names", default="", help="label=display name pairs, comma-separated")
   ap.add_argument("--headline", default="Blueprint, held checks, proof-gated review, calibration, lessons")
+  ap.add_argument("--subtitle", default="", help="the writeup's subtitle, for the cover")
   ap.add_argument("--out", default="docs/figures")
   a = ap.parse_args()
   out = pathlib.Path(a.out)
@@ -163,7 +166,7 @@ def main():
   names = dict(pair.split("=", 1) for pair in a.names.split(",") if "=" in pair)
   score_vs_cost(rows, a.compare.split(","), out / "score_vs_cost.png", shared, names)
   failures(rows, a.main, out / "failures.png")
-  cover(out / "cover.png", a.headline)
+  cover(out / "cover.png", a.headline, a.subtitle)
   print(f"wrote {', '.join(sorted(p.name for p in out.glob('*.png')))} to {out}")
 
 
