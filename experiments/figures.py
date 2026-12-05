@@ -98,7 +98,8 @@ def per_label(rows):
 
 def score_vs_cost(rows, labels, path, tasks=None, names=None):
   """tasks: when given, only these tasks count, so every label is compared on the same set."""
-  fig, ax = plt.subplots(figsize=(7, 4.6))
+  fig = plt.figure(figsize=(12, 6.75))  # 16:9, Kaggle's gallery crop
+  ax = fig.add_axes([0.07, 0.1, 0.6, 0.8])
   groups = per_label([r for r in rows if tasks is None or r["task"] in tasks])
   use_cost = all(r.get("cost") is not None for label in labels for r in groups[label] if r["measured"])
   for label in labels:
@@ -117,8 +118,8 @@ def score_vs_cost(rows, labels, path, tasks=None, names=None):
   ax.set_ylabel("dev score (0-1)")
   ax.set_title(f"Dev score vs compute{f' on {len(tasks)} shared tasks' if tasks else ''}: tasks (dots), means (circles)")
   ax.grid(alpha=0.3)
-  ax.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1), title="run means")
-  fig.savefig(path, dpi=160, bbox_inches="tight")
+  ax.legend(fontsize=10, loc="upper left", bbox_to_anchor=(1.02, 1), title="run means", title_fontsize=11)
+  fig.savefig(path, dpi=160)
   plt.close(fig)
 
 
@@ -127,7 +128,7 @@ def failures(rows, label, path):
   runs = sorted({r["run"] for r in rs})
   rs = [r for r in rs if r["run"] == runs[-1]] if runs else []  # one run: one bar per task
   causes = json.loads(CAUSES.read_text()) if CAUSES.is_file() else {}
-  fig, axes = plt.subplots(1, 2 if causes else 1, figsize=(12 if causes else 7, 4.2), squeeze=False)
+  fig, axes = plt.subplots(1, 2 if causes else 1, figsize=(12, 6.75), squeeze=False)  # 16:9
   ax = axes[0][0]
   disciplines = sorted({r["discipline"] for r in rs})
   left = [0] * len(disciplines)
@@ -136,7 +137,7 @@ def failures(rows, label, path):
     ax.barh(disciplines, counts, left=left, color=colour, label=name)
     left = [a + b for a, b in zip(left, counts)]
   ax.set_xlabel("dev tasks")
-  ax.set_title(f"{len(rs)} dev tasks by outcome ({label})")
+  ax.set_title(f"{len(rs)} dev tasks by outcome and discipline")
   ax.legend(fontsize=8, loc="upper left", bbox_to_anchor=(0, -0.15), ncol=5, frameon=False)
   if causes:
     weak = [r["task"] for r in rs if not r["measured"] or r["score"] < 0.8]
@@ -145,8 +146,8 @@ def failures(rows, label, path):
     axes[0][1].barh(names, [count[n] for n in names], color="#e53935")
     axes[0][1].set_xlabel("tasks scoring under 0.8")
     axes[0][1].set_title("Main cause of lost score")
-  fig.tight_layout()
-  fig.savefig(path, dpi=160, bbox_inches="tight")
+  fig.tight_layout(rect=(0, 0.06, 1, 1))
+  fig.savefig(path, dpi=160)
   plt.close(fig)
 
 
