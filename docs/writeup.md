@@ -8,7 +8,7 @@
 - Other models tested: google-cloud/gpt-oss-120b
 - Dev score (29 tasks): 0.160 | $3.26/task | 81 min/task (GLM 5.2 as judge; see §5)
 
-## 1. Insights & Failures (25 pts)
+## 1. Insights & Failures
 
 Our entry runs GLM 5.2 through a six-stage engineering pipeline: blueprint, held checks, proof-gated review. **The
 kit's own plan-verify sample beat every variant we built**, and seven controlled runs show why:
@@ -62,7 +62,7 @@ rules, full element size") didn't lift the clean-check tasks above 0.37. Removin
 verification*, five different harnesses all scored exactly 0.306: the same model made the same engineering call each
 time, whatever process surrounded it.
 
-## 2. Architecture & Reasoning (25 pts)
+## 2. Architecture & Reasoning
 
 ![Figure 2: architecture](figures/architecture.png)
 
@@ -125,7 +125,7 @@ gage the checks accept is one the supplier stocks. Our checks confirmed the work
 asked whether the engineering was right. With 5 hours left, nothing asked for a second look once checks passed. The
 skill that separates passes from failures here is reading code tables correctly, not producing well-formed files.
 
-## 3. Cross-Model Generalizability (15 pts)
+## 3. Cross-Model Generalizability
 
 | model_api | Baseline (sample) | Yours | Delta | Tokens in / out / cached per task | $/task |
 |:-|:-:|:-:|:-:|:-:|:-:|
@@ -142,7 +142,7 @@ Soft-failing stages, retries and context cuts worked the same on both.
 **What helped neither:** the score layer. No stage turned a weaker model into one that can do the engineering.
 Process transfers across models; capability doesn't.
 
-## 4. Efficiency & Scaling (20 pts)
+## 4. Efficiency & Scaling
 
 ![Figure 3: score vs cost](figures/score_vs_cost.png)
 
@@ -160,7 +160,7 @@ choice: uncapped runs cost about $7 per task on GLM.
 reasoning for the worker, not more roles. Next: lift the cap, restore max reasoning, keep the reliability layer, and
 build checks from the task's own "must" and "shall" statements.
 
-## 5. Reproducibility (15 pts)
+## 5. Reproducibility
 
 - **`kit artifacts`** passes on this SHA: 23 of 29 tasks usable. 5 are empty because the harness wrote no
   deliverable, so they score 0. 1 is missing: fire-test-validation-memo, whose judge timed out on all three
