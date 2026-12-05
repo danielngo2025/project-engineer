@@ -43,47 +43,49 @@ STEPS = [
 
 
 def architecture(path):
-  """Seven steps in two rows (a snake: the second row reads right to left), offline tools below."""
-  fig, ax = plt.subplots(figsize=(10, 8))
-  ax.set_xlim(0, 10)
-  ax.set_ylim(0, 8)
+  """16:9 (Kaggle crops to it): the seven steps snake over two rows, offline tools in a right-hand column."""
+  fig = plt.figure(figsize=(12, 6.75))
+  ax = fig.add_axes([0, 0, 1, 1])
+  ax.set_xlim(0, 12)
+  ax.set_ylim(0, 6.75)
   ax.axis("off")
-  w, h, step = 2.0, 1.6, 2.4
+  w, h, step = 1.85, 1.5, 2.15
+  arrow = {"arrowstyle": "->", "lw": 1.5}
 
   def box(x, y, name, text):
-    ax.add_patch(patches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.05", fc="#e3f2fd", ec="#1565c0"))
-    ax.text(x + w / 2, y + h - 0.3, name, ha="center", va="center", fontsize=12, weight="bold")
-    ax.text(x + w / 2, y + 0.6, text, ha="center", va="center", fontsize=8.5)
+    ax.add_patch(patches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.04", fc="#e3f2fd", ec="#1565c0"))
+    ax.text(x + w / 2, y + h - 0.28, name, ha="center", va="center", fontsize=11.5, weight="bold")
+    ax.text(x + w / 2, y + 0.58, text, ha="center", va="center", fontsize=8)
 
-  arrow = {"arrowstyle": "->", "lw": 1.5}
-  top, low = 5.6, 3.2
+  top, low = 4.5, 2.2
   for i, (name, text) in enumerate(STEPS[:4]):
-    box(0.3 + i * step, top, name, text)
+    box(0.25 + i * step, top, name, text)
     if i:
-      ax.annotate("", (0.3 + i * step - 0.02, top + h / 2), (0.3 + i * step - 0.38, top + h / 2), arrowprops=arrow)
+      ax.annotate("", (0.25 + i * step - 0.03, top + h / 2), (0.25 + i * step - 0.29, top + h / 2), arrowprops=arrow)
   for j, (name, text) in enumerate(STEPS[4:]):
-    x = 0.3 + (3 - j) * step
+    x = 0.25 + (3 - j) * step
     box(x, low, name, text)
     if j:
-      ax.annotate("", (x + w + 0.02, low + h / 2), (x + w + 0.38, low + h / 2), arrowprops=arrow)
-  right = 0.3 + 3 * step + w / 2
-  ax.annotate("", (right, low + h + 0.07), (right, top - 0.07), arrowprops=arrow)
+      ax.annotate("", (x + w + 0.03, low + h / 2), (x + w + 0.29, low + h / 2), arrowprops=arrow)
+  right = 0.25 + 3 * step + w / 2
+  ax.annotate("", (right, low + h + 0.06), (right, top - 0.06), arrowprops=arrow)
   # fix loop: proof gate back to worker
-  ax.annotate("", (right, low - 0.07), (0.3 + step + w / 2, low - 0.07),
+  ax.annotate("", (right, low - 0.06), (0.25 + step + w / 2, low - 0.06),
               arrowprops={**arrow, "color": "#c62828", "connectionstyle": "arc3,rad=0.2"})
-  ax.text(0.3 + 2 * step + w / 2, 2.2, "proven gaps -> fix round (budget by tier)", ha="center", fontsize=10,
+  ax.text(0.25 + 2 * step + w / 2, 1.45, "proven gaps -> fix round (budget by tier)", ha="center", fontsize=10,
           color="#c62828")
+  ax.text(0.15, 6.4, "Per task, in the 6-hour container", fontsize=12, color="#1565c0", weight="bold")
+  ax.plot([8.75, 8.75], [0.4, 6.5], color="#bdbdbd", lw=1, ls="--")
+  ax.text(9.0, 6.4, "Offline, between dev runs", fontsize=12, color="#ef6c00", weight="bold")
   offline = [("Run ledger", "every task: tier, prediction,\nchecks, lens findings,\nscore, cost"),
              ("Calibration", "Wilson bounds per\ndiscipline/tier: raise tier,\nearn skipping lenses"),
              ("Lessons", "general rules from train-split\nfailures, kept only if\nheld-out score rises")]
   for i, (name, text) in enumerate(offline):
-    x = 0.3 + i * 3.2
-    ax.add_patch(patches.FancyBboxPatch((x, 0.15), 2.9, 1.3, boxstyle="round,pad=0.05", fc="#fff3e0", ec="#ef6c00"))
-    ax.text(x + 1.45, 1.18, name, ha="center", fontsize=11, weight="bold")
-    ax.text(x + 1.45, 0.6, text, ha="center", va="center", fontsize=8.5)
-  ax.text(0.1, 7.6, "Per task, in the 6-hour container", fontsize=12, color="#1565c0", weight="bold")
-  ax.text(0.1, 1.75, "Offline, between dev runs", fontsize=12, color="#ef6c00", weight="bold")
-  fig.savefig(path, dpi=160, bbox_inches="tight")
+    y = 4.45 - i * 1.9
+    ax.add_patch(patches.FancyBboxPatch((9.0, y), 2.75, 1.55, boxstyle="round,pad=0.04", fc="#fff3e0", ec="#ef6c00"))
+    ax.text(10.375, y + 1.25, name, ha="center", fontsize=11, weight="bold")
+    ax.text(10.375, y + 0.6, text, ha="center", va="center", fontsize=8.5)
+  fig.savefig(path, dpi=160)
   plt.close(fig)
 
 
