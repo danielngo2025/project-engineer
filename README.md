@@ -17,8 +17,8 @@ It starts from the official `plan-verify` sample (baseline A) and adds, one meas
 ## Results
 
 The Kaggle writeup is [`docs/writeup.md`](docs/writeup.md), and its figures are in `docs/figures/`. The entry scores
-0.166 on the 29 dev tasks at $3.28 per task (GLM 5.2, with GLM 5.2 as judge). On the 8 tasks every variant shares,
-the kit's plan-verify sample scores higher (0.176 at $6.32 against 0.072 at $2.92). The ablations trace the gap to
+0.160 on the 29 dev tasks at $3.26 per task (GLM 5.2, with GLM 5.2 as judge). On the 8 tasks every variant shares,
+the kit's plan-verify sample scores higher (0.176 at $6.32 against 0.063 at $2.90). The ablations trace the gap to
 compute: call caps and reasoning effort cost more score than the extra stages added. Every row behind these numbers
 is in `experiments/ledger.jsonl`, with per-task failure causes in `experiments/failures.json`.
 
