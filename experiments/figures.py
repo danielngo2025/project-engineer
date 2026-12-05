@@ -80,9 +80,10 @@ def per_label(rows):
   return out
 
 
-def score_vs_cost(rows, labels, path):
+def score_vs_cost(rows, labels, path, tasks=None, names=None):
+  """tasks: when given, only these tasks count, so every label is compared on the same set."""
   fig, ax = plt.subplots(figsize=(7, 4.6))
-  groups = per_label(rows)
+  groups = per_label([r for r in rows if tasks is None or r["task"] in tasks])
   use_cost = all(r.get("cost") is not None for label in labels for r in groups[label] if r["measured"])
   for label in labels:
     rs = groups.get(label) or []
@@ -93,12 +94,14 @@ def score_vs_cost(rows, labels, path):
     sc = ax.scatter(x, y, s=12, alpha=0.3)
     mean_x = statistics.fmean(x) if x else 0
     mean_y = statistics.fmean(r["score"] for r in rs)  # unmeasured count 0, as on the leaderboard
-    ax.scatter([mean_x], [mean_y], s=120, color=sc.get_facecolor()[0][:3], edgecolor="black", zorder=3)
-    ax.annotate(f"{label}: {mean_y:.3f}", (mean_x, mean_y), textcoords="offset points", xytext=(6, 6), fontsize=9)
+    name = (names or {}).get(label, label)
+    ax.scatter([mean_x], [mean_y], s=120, color=sc.get_facecolor()[0][:3], edgecolor="black", zorder=3,
+               label=f"{name}: {mean_y:.3f} at ${mean_x:.2f}" if use_cost else f"{name}: {mean_y:.3f}")
   ax.set_xlabel("model cost per task (USD)" if use_cost else "output tokens per task (thousands)")
   ax.set_ylabel("dev score (0-1)")
-  ax.set_title("Dev score vs compute: tasks (dots) and run means (circles)")
+  ax.set_title(f"Dev score vs compute{f' on {len(tasks)} shared tasks' if tasks else ''}: tasks (dots), means (circles)")
   ax.grid(alpha=0.3)
+  ax.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1), title="run means")
   fig.savefig(path, dpi=160, bbox_inches="tight")
   plt.close(fig)
 
@@ -118,7 +121,7 @@ def failures(rows, label, path):
     left = [a + b for a, b in zip(left, counts)]
   ax.set_xlabel("dev tasks")
   ax.set_title(f"{len(rs)} dev tasks by outcome ({label})")
-  ax.legend(fontsize=8, loc="lower right")
+  ax.legend(fontsize=8, loc="upper left", bbox_to_anchor=(0, -0.15), ncol=5, frameon=False)
   if causes:
     weak = [r["task"] for r in rs if not r["measured"] or r["score"] < 0.8]
     count = collections.Counter(causes.get(t, "not yet analysed") for t in weak)
@@ -147,6 +150,8 @@ def main():
   ap = argparse.ArgumentParser()
   ap.add_argument("--main", required=True, help="ledger label of the entry's run, for the failure figure")
   ap.add_argument("--compare", required=True, help="comma-separated labels for the score-vs-cost figure")
+  ap.add_argument("--shared", help="plot score vs cost only on the tasks this label ran")
+  ap.add_argument("--names", default="", help="label=display name pairs, comma-separated")
   ap.add_argument("--headline", default="Blueprint, held checks, proof-gated review, calibration, lessons")
   ap.add_argument("--out", default="docs/figures")
   a = ap.parse_args()
@@ -154,7 +159,9 @@ def main():
   out.mkdir(parents=True, exist_ok=True)
   rows = ledger.load()
   architecture(out / "architecture.png")
-  score_vs_cost(rows, a.compare.split(","), out / "score_vs_cost.png")
+  shared = {r["task"] for r in rows if r["label"] == a.shared} if a.shared else None
+  names = dict(pair.split("=", 1) for pair in a.names.split(",") if "=" in pair)
+  score_vs_cost(rows, a.compare.split(","), out / "score_vs_cost.png", shared, names)
   failures(rows, a.main, out / "failures.png")
   cover(out / "cover.png", a.headline)
   print(f"wrote {', '.join(sorted(p.name for p in out.glob('*.png')))} to {out}")
