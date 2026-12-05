@@ -28,3 +28,8 @@ def test_cost_uses_cached_price():
   assert ledger.cost("google-cloud/glm-5.2", tokens) == round((0.5 * 1.40 + 0.5 * 0.14 + 0.1 * 4.40), 4)
   assert ledger.cost("google-cloud/unknown", tokens) is None
   assert ledger.cost("google-cloud/glm-5.2", None) is None
+
+
+def test_score_vs_cost_on_shared_tasks(tmp_path):
+  figures.score_vs_cost(rows(), ["A", "F"], tmp_path / "s.png", tasks={"t0", "t1"})
+  assert (tmp_path / "s.png").stat().st_size > 1000

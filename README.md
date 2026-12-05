@@ -9,11 +9,18 @@ It starts from the official `plan-verify` sample (baseline A) and adds, one meas
 | A | Baseline: the `plan-verify` sample as shipped |
 | B | Rule-based task classifier, a frozen per-task blueprint, and the task's MCP tools (documents, spreadsheets, email, CAD) |
 | C | Review lenses with a proof rule, property and differential checks |
-| D | Targeted repair |
 | E | Calibrated budgets and an earned early stop |
 | F | Lessons replayed on held-out dev tasks |
 
 `taskbridge.py` is the official protocol implementation, copied unchanged. `engineer/mcp.py` is ported from the `custom-openai` sample: small tool catalogs become direct function tools, large ones sit behind `mcp_find` and `mcp_call`, and the planner and verifier get every tool except those that declare a change (`readOnlyHint: false`, `destructiveHint: true`) or are named for one (`send_`, `create_`, `update_` and the like).
+
+## Results
+
+The Kaggle writeup is [`docs/writeup.md`](docs/writeup.md), and its figures are in `docs/figures/`. The entry scores
+0.166 on the 29 dev tasks at $3.28 per task (GLM 5.2, with GLM 5.2 as judge). On the 8 tasks every variant shares,
+the kit's plan-verify sample scores higher (0.176 at $6.32 against 0.072 at $2.92). The ablations trace the gap to
+compute: call caps and reasoning effort cost more score than the extra stages added. Every row behind these numbers
+is in `experiments/ledger.jsonl`, with per-task failure causes in `experiments/failures.json`.
 
 ## Layout
 
